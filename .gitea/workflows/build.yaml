@@ -1,5 +1,5 @@
 name: Build Windows Executable (PyInstaller)
-run-name: PyInstaller Stable Build - Absolute Paths
+run-name: PyInstaller Stable Build - Force Push
 on: [push]
 
 jobs:
@@ -11,19 +11,16 @@ jobs:
 
       - name: Build in Isolated Container
         run: |
+          # 1. Setup persistence
           mkdir -p /tmp/pyinstaller-cache/wine
-          docker rm -f builder || true
 
-          docker run --name builder \
+          # 2. Cleanup and Create a fresh container
+          docker rm -f builder || true
+          
+          # Create container but don't run it yet
+          docker create --name builder \
             -v /tmp/pyinstaller-cache/wine:/root/.wine \
-            -v $(pwd):/repo \
             --workdir /build_area tobix/pywine:3.12 /bin/bash -c " \
-            echo '--- Checking mounted files ---' && \
-            ls -R /repo && \
-            echo '--- Preparing Internal Build Area ---' && \
-            cp -r /repo/* . && \
-            echo '--- Container Filesystem Check ---' && \
-            find . -maxdepth 2 && \
             echo '--- Syncing Environment ---' && \
             wine python -m pip install --upgrade pip && \
             wine python -m pip install pyinstaller pefile && \
@@ -33,7 +30,7 @@ jobs:
               --name auto_bypass_service \
               --add-data 'src:src' \
               --icon 'favicon.ico' \
-              /build_area/src/auto_bypass.py && \
+              src/auto_bypass.py && \
             echo '--- Building Main Server ---' && \
             wine pyinstaller --noconfirm --onefile --windowed --noupx \
               --name server \
@@ -41,8 +38,18 @@ jobs:
               --add-data 'index.html:.' \
               --add-data 'dist/auto_bypass_service.exe:.' \
               --icon 'favicon.ico' \
-              /build_area/server.py && \
-            cp /build_area/dist/server.exe /repo/server.exe"
+              server.py"
+
+          # 3. FORCE the code into the container
+          echo "Copying code to container..."
+          docker cp . builder:/build_area
+
+          # 4. Run the container
+          docker start -a builder
+
+          # 5. Extract the result
+          echo "Extracting server.exe..."
+          docker cp builder:/build_area/dist/server.exe ./server.exe
 
       - name: Verify and Upload
         run: |
