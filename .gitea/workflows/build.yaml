@@ -1,5 +1,5 @@
 name: Build Windows Executable (PyInstaller)
-run-name: PyInstaller Stable Build - Force Push
+run-name: PyInstaller Stable Build - Final
 on: [push]
 
 jobs:
@@ -17,7 +17,6 @@ jobs:
           # 2. Cleanup and Create a fresh container
           docker rm -f builder || true
           
-          # Create container but don't run it yet
           docker create --name builder \
             -v /tmp/pyinstaller-cache/wine:/root/.wine \
             --workdir /build_area tobix/pywine:3.12 /bin/bash -c " \
@@ -40,28 +39,21 @@ jobs:
               --icon 'favicon.ico' \
               server.py"
 
-          # 3. FORCE the code into the container
-          echo "Copying code to container..."
+          # 3. Inject code
           docker cp . builder:/build_area
 
-          # 4. Run the container
+          # 4. Run build
           docker start -a builder
 
-          # 5. Extract the result
-          echo "Extracting server.exe..."
+          # 5. Extract result
           docker cp builder:/build_area/dist/server.exe ./server.exe
 
-      - name: Verify and Upload
-        run: |
-          if [ -f server.exe ]; then
-            ls -lh server.exe
-          else
-            echo "Build failed - server.exe not found."
-            exit 1
-          fi
+      - name: Verify Workspace
+        run: ls -lh server.exe
 
       - name: Upload Windows Executable
-        uses: actions/upload-artifact@v4
+        # Downgraded to v3 for Gitea/Forgejo compatibility
+        uses: actions/upload-artifact@v3
         with:
           name: windows-server-build
           path: server.exe
