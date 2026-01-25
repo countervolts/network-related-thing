@@ -1,5 +1,5 @@
 name: Build Windows Executable (PyInstaller)
-run-name: PyInstaller Debug Build - Console Enabled
+run-name: PyInstaller Final - Direct Release
 on: [push]
 
 jobs:
@@ -11,48 +11,28 @@ jobs:
 
       - name: Build in Isolated Container
         run: |
-          # 1. Setup persistence
           mkdir -p /tmp/pyinstaller-cache/wine
-
-          # 2. Cleanup and Create a fresh container
           docker rm -f builder || true
           
           docker create --name builder \
             -v /tmp/pyinstaller-cache/wine:/root/.wine \
             --workdir /build_area tobix/pywine:3.12 /bin/bash -c " \
-            echo '--- Syncing Environment ---' && \
             wine python -m pip install --upgrade pip && \
             wine python -m pip install pyinstaller pefile && \
             if [ -f requirements.txt ]; then wine python -m pip install -r requirements.txt; fi && \
-            echo '--- Building Service ---' && \
-            wine pyinstaller --noconfirm --onefile --console --noupx \
-              --name auto_bypass_service \
-              --add-data 'src:src' \
-              --icon 'favicon.ico' \
-              src/auto_bypass.py && \
-            echo '--- Building Main Server ---' && \
-            wine pyinstaller --noconfirm --onefile --console --noupx \
-              --name server \
-              --add-data 'src:src' \
-              --add-data 'index.html:.' \
-              --add-data 'dist/auto_bypass_service.exe:.' \
-              --icon 'favicon.ico' \
-              server.py"
+            wine pyinstaller --noconfirm --onefile --console --noupx --name auto_bypass_service --add-data 'src:src' --icon 'favicon.ico' src/auto_bypass.py && \
+            wine pyinstaller --noconfirm --onefile --console --noupx --name server --add-data 'src:src' --add-data 'index.html:.' --add-data 'dist/auto_bypass_service.exe:.' --icon 'favicon.ico' server.py"
 
-          # 3. Inject code
           docker cp . builder:/build_area
-
-          # 4. Run build
           docker start -a builder
-
-          # 5. Extract result
           docker cp builder:/build_area/dist/server.exe ./server.exe
 
-      - name: Verify Workspace
-        run: ls -lh server.exe
-
-      - name: Upload Windows Executable
-        uses: actions/upload-artifact@v3
+      - name: Create Release and Upload EXE
+        # This uses the Gitea-native release action
+        uses: https://github.com/actions/release-action@v1
         with:
-          name: windows-server-debug-build
-          path: server.exe
+          artifacts: "server.exe"
+          tag: "v${{ github.run_number }}"
+          name: "Build #${{ github.run_number }}"
+          allowUpdates: true
+          token: ${{ secrets.GITHUB_TOKEN }}
