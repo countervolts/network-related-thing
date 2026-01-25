@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     # We use a container that has Wine and Python for Windows installed
     container:
-      image: tobix/pyinstaller-windows:3.11 # This works for Nuitka too
+      image: cdrx/pyinstaller-windows:python3 # This works for Nuitka too
     
     steps:
       - name: Check out repository
