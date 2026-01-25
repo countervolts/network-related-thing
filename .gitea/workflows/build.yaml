@@ -1,31 +1,49 @@
 name: Build Windows Executable
-run-name: Nuitka Windows Build
+run-name: Nuitka Windows Build via Docker Copy
 on: [push]
 
 jobs:
   build-windows:
     runs-on: ubuntu-latest
-    # We moved the container definition DOWN to the 'steps' level or 
-    # we use a 'workspace' approach. The easiest way:
-    
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Run Build in Windows-Python Container
-        uses: docker://cdrx/pyinstaller-windows:python3
-        with:
-          # This tells the container to run these commands inside your repo folder
-          args: |
-            /bin/bash -c "
+      - name: Build in Isolated Container
+        run: |
+          # 1. Create a container named 'builder' but don't start it yet.
+          #    We set the workdir to /src to match the image's expectation.
+          docker create --name builder --workdir /src cdrx/pyinstaller-windows:python3 /bin/bash -c " \
             python -m pip install nuitka zstandard && \
             if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi && \
             python -m nuitka --standalone --onefile --jobs=16 --output-dir=build_output --output-filename=auto_bypass_service.exe --include-data-dir=src=src src/auto_bypass.py && \
-            python -m nuitka --standalone --onefile --jobs=16 --include-data-dir=src=src --include-data-file=index.html=index.html --include-data-file=build_output/auto_bypass_service.exe=auto_bypass_service.exe --output-dir=release_dist --output-filename=server.exe server.py
-            "
+            python -m nuitka --standalone --onefile --jobs=16 --include-data-dir=src=src --include-data-file=index.html=index.html --include-data-file=build_output/auto_bypass_service.exe=auto_bypass_service.exe --output-dir=release_dist --output-filename=server.exe server.py"
+
+          # 2. Copy the source code from the Runner into the container
+          docker cp . builder:/src
+
+          # 3. Start the container and attach to it to see logs (this runs the command above)
+          docker start -a builder
+
+          # 4. Copy the compiled result OUT of the container back to the Runner
+          #    (We use || true to prevent the job from failing if the file is missing, so we can see the error in the next step)
+          docker cp builder:/src/release_dist/server.exe ./server.exe || true
+
+          # 5. Cleanup
+          docker rm builder
+
+      - name: Verify Build
+        run: |
+          if [ -f server.exe ]; then
+            echo "Build Successful! File size:"
+            ls -lh server.exe
+          else
+            echo "Build Failed! server.exe was not found."
+            exit 1
+          fi
 
       - name: Upload Windows Executable
         uses: actions/upload-artifact@v4
         with:
           name: windows-server-build
-          path: release_dist/server.exe
+          path: server.exe
