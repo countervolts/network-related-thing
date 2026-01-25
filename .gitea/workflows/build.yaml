@@ -1,5 +1,5 @@
 name: Build Windows Executable (PyInstaller)
-run-name: PyInstaller Stable Build - Final
+run-name: PyInstaller Debug Build - Console Enabled
 on: [push]
 
 jobs:
@@ -25,13 +25,13 @@ jobs:
             wine python -m pip install pyinstaller pefile && \
             if [ -f requirements.txt ]; then wine python -m pip install -r requirements.txt; fi && \
             echo '--- Building Service ---' && \
-            wine pyinstaller --noconfirm --onefile --windowed --noupx \
+            wine pyinstaller --noconfirm --onefile --console --noupx \
               --name auto_bypass_service \
               --add-data 'src:src' \
               --icon 'favicon.ico' \
               src/auto_bypass.py && \
             echo '--- Building Main Server ---' && \
-            wine pyinstaller --noconfirm --onefile --windowed --noupx \
+            wine pyinstaller --noconfirm --onefile --console --noupx \
               --name server \
               --add-data 'src:src' \
               --add-data 'index.html:.' \
@@ -52,8 +52,7 @@ jobs:
         run: ls -lh server.exe
 
       - name: Upload Windows Executable
-        # Downgraded to v3 for Gitea/Forgejo compatibility
         uses: actions/upload-artifact@v3
         with:
-          name: windows-server-build
+          name: windows-server-debug-build
           path: server.exe
