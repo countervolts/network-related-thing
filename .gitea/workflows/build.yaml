@@ -1,50 +1,45 @@
-name: Build Multi-Stage Python Server
-run-name: Nuitka Build (Auto-Bypass + Server)
+name: Build Windows Executable
+run-name: Nuitka Windows Build on Linux Runner
 on: [push]
 
 jobs:
-  build:
+  build-windows:
     runs-on: ubuntu-latest
+    # We use a container that has Wine and Python for Windows installed
+    container:
+      image: tobix/pyinstaller-windows:3.11 # This works for Nuitka too
+    
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12' 
-
-      - name: Install Dependencies
+      - name: Install Nuitka and Deps
         run: |
-          python -m pip install --upgrade pip
+          python -m pip install nuitka zstandard
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-          pip install nuitka zstandard
 
-      - name: Step 1 - Compile Auto-Bypass Service
+      - name: Step 1 - Compile Auto-Bypass (Windows EXE)
         run: |
-          # We compile this first so we can embed it in the next step
           python -m nuitka --standalone --onefile \
             --jobs=16 \
             --output-dir=build_output \
-            --output-filename=auto_bypass_service.bin \
+            --output-filename=auto_bypass_service.exe \
             --include-data-dir=src=src \
             src/auto_bypass.py
 
-      - name: Step 2 - Compile Main Server (Embedding Step 1)
+      - name: Step 2 - Compile Main Server (Embedding EXE)
         run: |
-          # Now we compile server.py and tell Nuitka to include the bin we just made
           python -m nuitka --standalone --onefile \
             --jobs=16 \
             --include-data-dir=src=src \
             --include-data-file=index.html=index.html \
-            --include-data-file=favicon.ico=favicon.ico \
-            --include-data-file=build_output/auto_bypass_service.bin=auto_bypass_service.bin \
+            --include-data-file=build_output/auto_bypass_service.exe=auto_bypass_service.exe \
             --output-dir=release_dist \
-            --output-filename=final_server \
+            --output-filename=server.exe \
             server.py
 
-      - name: Upload Final Release
+      - name: Upload Windows Executable
         uses: actions/upload-artifact@v4
         with:
-          name: server-bundle
-          path: release_dist/final_server.bin
+          name: windows-server-build
+          path: release_dist/server.exe
