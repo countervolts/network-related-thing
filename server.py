@@ -1,7 +1,6 @@
 import time
 START_TIME = time.time()
 _CLIENT_LOADED = False
-DEBUG_FEEDBACK_ALWAYS_SHOW = True
 
 from src.bypass import transport_names, neftcfg_search, init_bypass, IGNORE_LIST, restart_all_adapters, get_adapter_name, rand0m_hex
 from flask import Flask, jsonify, send_from_directory, redirect, request, Response, stream_with_context
@@ -59,15 +58,16 @@ SETTINGS_FILE = os.path.join(os.getenv('APPDATA'), "ayosbypasser", "settings.jso
 HISTORY_FOLDER = os.path.join(os.getenv('APPDATA'), "ayosbypasser", "historystorage")
 if not os.path.exists(HISTORY_FOLDER):
     os.makedirs(HISTORY_FOLDER)
-    
+
+DEBUG_FEEDBACK_ALWAYS_SHOW = False    
 SCAN_HISTORY_FILE = os.path.join(os.getenv('APPDATA'), "ayosbypasser", "scans.json")
 BYPASS_HISTORY_FILE = os.path.join(os.getenv('APPDATA'), "ayosbypasser", "bypasses.json")
 APPDATA_LOCATION = os.path.join(os.getenv('APPDATA'), "ayosbypasser")
 OUI_FILE = os.path.join(APPDATA_LOCATION, "oui.txt")
 OUI_URL = "https://standards-oui.ieee.org/"
 TUTORIAL_FILE = os.path.join(APPDATA_LOCATION, "tutorial_completed.json")
-FEEDBACK_STATE_FILE = os.path.join(APPDATA_LOCATION, "feedback_state.json") # New file for feedback state
-FEEDBACK_DATA_FILE = os.path.join(APPDATA_LOCATION, "feedback.json") # New: File to store submitted feedback
+FEEDBACK_STATE_FILE = os.path.join(APPDATA_LOCATION, "feedback_state.json")
+FEEDBACK_DATA_FILE = os.path.join(APPDATA_LOCATION, "feedback.json") 
 AAAAAAA = "aHR0cHM6Ly9wdGIuZGlzY29yZC5jb20vYXBpL3dlYmhvb2tzLzE0NjM1NjM4NDA3OTU5Njc1MjgvUWtRM0JTdV83YzFwakFsVlh6VGp2QkVPZlZBTTRNVVpVMlJKWmk5SXdZa19NN1BSM0psdFFqUUdYMlZ0bFNZX1lYWFo="
 AAAAAAAA = base64.b64decode(AAAAAAA).decode('utf-8')
 VERSION_FILE = os.path.join(APPDATA_LOCATION, "version.txt")
