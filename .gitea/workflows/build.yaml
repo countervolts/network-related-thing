@@ -1,42 +1,28 @@
 name: Build Windows Executable
-run-name: Nuitka Windows Build on Linux Runner
+run-name: Nuitka Windows Build
 on: [push]
 
 jobs:
   build-windows:
     runs-on: ubuntu-latest
-    # We use a container that has Wine and Python for Windows installed
-    container:
-      image: cdrx/pyinstaller-windows:python3 # This works for Nuitka too
+    # We moved the container definition DOWN to the 'steps' level or 
+    # we use a 'workspace' approach. The easiest way:
     
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Install Nuitka and Deps
-        run: |
-          python -m pip install nuitka zstandard
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-
-      - name: Step 1 - Compile Auto-Bypass (Windows EXE)
-        run: |
-          python -m nuitka --standalone --onefile \
-            --jobs=16 \
-            --output-dir=build_output \
-            --output-filename=auto_bypass_service.exe \
-            --include-data-dir=src=src \
-            src/auto_bypass.py
-
-      - name: Step 2 - Compile Main Server (Embedding EXE)
-        run: |
-          python -m nuitka --standalone --onefile \
-            --jobs=16 \
-            --include-data-dir=src=src \
-            --include-data-file=index.html=index.html \
-            --include-data-file=build_output/auto_bypass_service.exe=auto_bypass_service.exe \
-            --output-dir=release_dist \
-            --output-filename=server.exe \
-            server.py
+      - name: Run Build in Windows-Python Container
+        uses: docker://cdrx/pyinstaller-windows:python3
+        with:
+          # This tells the container to run these commands inside your repo folder
+          args: |
+            /bin/bash -c "
+            python -m pip install nuitka zstandard && \
+            if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi && \
+            python -m nuitka --standalone --onefile --jobs=16 --output-dir=build_output --output-filename=auto_bypass_service.exe --include-data-dir=src=src src/auto_bypass.py && \
+            python -m nuitka --standalone --onefile --jobs=16 --include-data-dir=src=src --include-data-file=index.html=index.html --include-data-file=build_output/auto_bypass_service.exe=auto_bypass_service.exe --output-dir=release_dist --output-filename=server.exe server.py
+            "
 
       - name: Upload Windows Executable
         uses: actions/upload-artifact@v4
