@@ -1,5 +1,5 @@
 name: Build Windows Executable
-run-name: Nuitka Windows Build (PyWine 3.12)
+run-name: Nuitka Windows Build (Persistent)
 on: [push]
 
 jobs:
@@ -11,41 +11,47 @@ jobs:
 
       - name: Build in Isolated Container
         run: |
-          # 1. Clean up
+          # 1. Create persistent volumes if they don't exist
+          # This keeps your compiler and pip packages on your Xeon's disk
+          docker volume create nuitka-downloads || true
+          docker volume create wine-prefix-cache || true
+
+          # 2. Remove old builder but keep the volumes
           docker rm -f builder || true
 
-          # 2. Create the builder container
-          # Added --assume-yes-for-downloads to both build lines
-          docker create --name builder --workdir /src tobix/pywine:3.12 /bin/bash -c " \
-            echo 'Updating Pip...' && \
+          # 3. Create the container with volume mounts
+          # -v maps the container's internal storage to your server's disk
+          docker create --name builder \
+            -v nuitka-downloads:/root/.cache/Nuitka \
+            -v wine-prefix-cache:/root/.wine \
+            --workdir /src tobix/pywine:3.12 /bin/bash -c " \
+            echo 'Checking Pip dependencies...' && \
             wine python -m pip install --upgrade pip && \
-            echo 'Installing Nuitka and dependencies...' && \
             wine python -m pip install nuitka zstandard && \
             if [ -f requirements.txt ]; then wine python -m pip install -r requirements.txt; fi && \
             echo 'Starting Nuitka Build 1 (Service)...' && \
-            wine python -m nuitka --assume-yes-for-downloads --standalone --onefile --jobs=8 --output-dir=build_output --output-filename=auto_bypass_service.exe --include-data-dir=src=src src/auto_bypass.py && \
+            wine python -m nuitka --assume-yes-for-downloads --no-depends-exe --standalone --onefile --jobs=8 --output-dir=build_output --output-filename=auto_bypass_service.exe --include-data-dir=src=src src/auto_bypass.py && \
             echo 'Starting Nuitka Build 2 (Server)...' && \
-            wine python -m nuitka --assume-yes-for-downloads --standalone --onefile --jobs=8 --include-data-dir=src=src --include-data-file=index.html=index.html --include-data-file=build_output/auto_bypass_service.exe=auto_bypass_service.exe --output-dir=release_dist --output-filename=server.exe server.py"
+            wine python -m nuitka --assume-yes-for-downloads --no-depends-exe --standalone --onefile --jobs=8 --include-data-dir=src=src --include-data-file=index.html=index.html --include-data-file=build_output/auto_bypass_service.exe=auto_bypass_service.exe --output-dir=release_dist --output-filename=server.exe server.py"
 
-          # 3. Copy source in
+          # 4. Copy current source code into the persistent container
           docker cp . builder:/src
 
-          # 4. Start the build
+          # 5. Start build
           docker start -a builder
 
-          # 5. Extract results
+          # 6. Extract results
           docker cp builder:/src/release_dist/server.exe ./server.exe || true
           
-          # 6. Cleanup
-          docker rm -f builder
+          # NOTE: We do NOT 'docker rm builder' here if you want to keep it even warmer, 
+          # but the volumes already do the heavy lifting.
 
       - name: Verify and Upload
         run: |
           if [ -f server.exe ]; then
-            echo "Build Successful!"
             ls -lh server.exe
           else
-            echo "Error: server.exe was not created."
+            echo "Build failed. Check logs."
             exit 1
           fi
 
