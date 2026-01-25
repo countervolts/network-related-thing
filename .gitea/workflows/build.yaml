@@ -1,5 +1,5 @@
 name: Build Windows Executable
-run-name: Nuitka Windows Build (Persistent & Stable)
+run-name: Nuitka Persistent Build v3
 on: [push]
 
 jobs:
@@ -11,45 +11,55 @@ jobs:
 
       - name: Build in Isolated Container
         run: |
-          # 1. Create persistent volumes (these survive even if the container is deleted)
-          docker volume create nuitka-cache-vol || true
-          docker volume create wine-home-vol || true
+          # 1. Prepare host directories for caching (ensures they survive job cleanup)
+          mkdir -p /tmp/nuitka-cache/wine
+          mkdir -p /tmp/nuitka-cache/downloads
 
-          # 2. Clean up previous container
+          # 2. Cleanup old container
           docker rm -f builder || true
 
-          # 3. Create the container with volumes mapped
-          # /root/.cache/Nuitka: Stores the downloaded GCC compiler
-          # /root/.wine: Stores your installed Python packages (pip)
+          # 3. Create container with BIND MOUNTS (Host Path -> Container Path)
+          # We use /root/.wine and /root/.cache/Nuitka to store everything permanently
           docker create --name builder \
-            -v nuitka-cache-vol:/root/.cache/Nuitka \
-            -v wine-home-vol:/root/.wine \
-            --workdir /src tobix/pywine:3.12 /bin/bash -c " \
-            echo 'Updating dependencies (will be fast if cached)...' && \
+            -v /tmp/nuitka-cache/wine:/root/.wine \
+            -v /tmp/nuitka-cache/downloads:/root/.cache/Nuitka \
+            --workdir /b tobix/pywine:3.12 /bin/bash -c " \
+            echo '--- Checking Pip ---' && \
             wine python -m pip install --upgrade pip && \
             wine python -m pip install nuitka zstandard pefile && \
             if [ -f requirements.txt ]; then wine python -m pip install -r requirements.txt; fi && \
-            echo 'Starting Nuitka Build 1 (Service)...' && \
-            wine python -m nuitka --assume-yes-for-downloads --windows-dependency-tool=pefile --standalone --onefile --jobs=8 --output-dir=build_output --output-filename=auto_bypass_service.exe --include-data-dir=src=src src/auto_bypass.py && \
-            echo 'Starting Nuitka Build 2 (Server)...' && \
-            wine python -m nuitka --assume-yes-for-downloads --windows-dependency-tool=pefile --standalone --onefile --jobs=8 --include-data-dir=src=src --include-data-file=index.html=index.html --include-data-file=build_output/auto_bypass_service.exe=auto_bypass_service.exe --output-dir=release_dist --output-filename=server.exe server.py"
+            echo '--- Starting Build 1 (Service) ---' && \
+            wine python -m nuitka \
+              --assume-yes-for-downloads \
+              --windows-imports-full-scanner \
+              --standalone --onefile --jobs=8 \
+              --output-dir=out1 --output-filename=auto_bypass_service.exe \
+              --include-data-dir=src=src src/auto_bypass.py && \
+            echo '--- Starting Build 2 (Server) ---' && \
+            wine python -m nuitka \
+              --assume-yes-for-downloads \
+              --windows-imports-full-scanner \
+              --standalone --onefile --jobs=8 \
+              --include-data-dir=src=src \
+              --include-data-file=index.html=index.html \
+              --include-data-file=out1/auto_bypass_service.exe=auto_bypass_service.exe \
+              --output-dir=release_dist --output-filename=server.exe server.py"
 
-          # 4. Copy current code in
-          docker cp . builder:/src
+          # 4. Copy code to the short path /b
+          docker cp . builder:/b
 
-          # 5. Execute
+          # 5. Run the build
           docker start -a builder
 
-          # 6. Grab the file
-          docker cp builder:/src/release_dist/server.exe ./server.exe || true
+          # 6. Extract result
+          docker cp builder:/b/release_dist/server.exe ./server.exe || true
 
       - name: Verify and Upload
         run: |
           if [ -f server.exe ]; then
-            echo "SUCCESS: server.exe is ready."
             ls -lh server.exe
           else
-            echo "FAILURE: server.exe was not found. Check the logs."
+            echo "Build failed - check logs above for Nuitka errors."
             exit 1
           fi
 
