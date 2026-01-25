@@ -1,5 +1,5 @@
 name: Build Windows Executable (PyInstaller)
-run-name: PyInstaller Stable Build
+run-name: PyInstaller Stable Build - No UPX
 on: [push]
 
 jobs:
@@ -17,22 +17,24 @@ jobs:
           # 2. Cleanup old container
           docker rm -f builder || true
 
-          # 3. Create container with Bind Mount for the Wine prefix
-          docker create --name builder \
+          # 3. Run the build with Workspace Volume
+          # Using --noupx to avoid compression errors and AV flags
+          docker run --name builder \
             -v /tmp/pyinstaller-cache/wine:/root/.wine \
-            --workdir /b tobix/pywine:3.12 /bin/bash -c " \
+            -v $(pwd):/src \
+            --workdir /src tobix/pywine:3.12 /bin/bash -c " \
             echo '--- Syncing Environment ---' && \
             wine python -m pip install --upgrade pip && \
-            wine python -m pip install pyinstaller && \
+            wine python -m pip install pyinstaller pefile && \
             if [ -f requirements.txt ]; then wine python -m pip install -r requirements.txt; fi && \
             echo '--- Building Service ---' && \
-            wine pyinstaller --noconfirm --onefile --windowed \
+            wine pyinstaller --noconfirm --onefile --windowed --noupx \
               --name auto_bypass_service \
               --add-data 'src;src' \
               --icon 'favicon.ico' \
               src/auto_bypass.py && \
             echo '--- Building Main Server ---' && \
-            wine pyinstaller --noconfirm --onefile --windowed \
+            wine pyinstaller --noconfirm --onefile --windowed --noupx \
               --name server \
               --add-data 'src;src' \
               --add-data 'index.html;.' \
@@ -40,22 +42,17 @@ jobs:
               --icon 'favicon.ico' \
               server.py"
 
-          # 4. Copy code into container
-          docker cp . builder:/b
+          # 4. Move the finished exe to the root of the workspace
+          # Since we mounted the volume, 'dist' is right here in $(pwd)
+          mv dist/server.exe ./server.exe
 
-          # 5. Execute Build
-          docker start -a builder
-
-          # 6. Extract the final server executable
-          docker cp builder:/b/dist/server.exe ./server.exe || true
-
-      - name: Verify and Upload
+      - name: Verify Workspace
         run: |
+          echo "Checking for server.exe in $(pwd)"
           if [ -f server.exe ]; then
-            echo "SUCCESS: Windows build completed."
             ls -lh server.exe
           else
-            echo "FAILURE: server.exe not found."
+            echo "Build failed - server.exe not found in dist folder."
             exit 1
           fi
 
@@ -64,3 +61,4 @@ jobs:
         with:
           name: windows-server-pyinstaller
           path: server.exe
+          if-no-files-found: error
