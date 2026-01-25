@@ -22,3 +22,6 @@ qa.md
 m.txt
 server.exe
 push.cmd
+
+# ci/actions
+/.gitea/workflows/
