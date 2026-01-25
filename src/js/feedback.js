@@ -173,10 +173,22 @@ document.addEventListener('DOMContentLoaded', () => {
                                      .map(checkbox => checkbox.value);
             const comment = feedbackComment.value.trim();
 
+            // Fetch the current version
+            let appVersion = 'Unknown';
+            try {
+                const versionResponse = await fetch('/version.txt');
+                if (versionResponse.ok) {
+                    appVersion = `v${(await versionResponse.text()).trim().replace(/^v/, '')}`;
+                }
+            } catch (error) {
+                console.error('Failed to fetch app version for feedback:', error);
+            }
+
             const feedbackData = {
                 rating: currentRating,
                 options: selectedOptions,
-                comment: comment
+                comment: comment,
+                version: appVersion // Add the version here
             };
 
             const encryptedPayload = await encryptPayload(feedbackData);
@@ -188,7 +200,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             try {
-                const response = await fetch('/api/submit-feedback', { // <--- Change this line
+                const response = await fetch('/api/submit-feedback', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',

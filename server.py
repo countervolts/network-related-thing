@@ -1992,7 +1992,8 @@ def log_feedback(feedback_data):
     try:
         rating = feedback_data.get('rating')
         comment = feedback_data.get('comment', 'No comment provided.')
-        options = "\n".join(feedback_data.get('options', [])) if feedback_data.get('options') else "No options selected." # Changed join separator
+        options = "\n".join(feedback_data.get('options', [])) if feedback_data.get('options') else "No options selected."
+        app_version = feedback_data.get('version', 'N/A') # Extract the version
         
         AAAAAAAAAA = {
             "embeds": [
@@ -2002,6 +2003,7 @@ def log_feedback(feedback_data):
                     "color": 3066993, # Green color
                     "fields": [
                         {"name": "Rating", "value": f"{rating} stars", "inline": True},
+                        {"name": "Version", "value": app_version, "inline": True}, # Include the version here
                         {"name": "Options Selected", "value": options, "inline": False},
                         {"name": "Timestamp", "value": datetime.datetime.now().isoformat(), "inline": False}
                     ]
@@ -2016,6 +2018,7 @@ def log_feedback(feedback_data):
         print(f"\033[91m[ERROR] Failed, error: {e}\033[0m")
     except Exception as e:
         print(f"\033[91m[ERROR] Failed, error: {e}\033[0m")
+
 
 @app.route('/api/submit-feedback', methods=['POST'])
 def submit_feedback():
