@@ -1,5 +1,5 @@
 name: Build Windows Executable
-run-name: Nuitka Windows Build via Docker Copy
+run-name: Nuitka Windows Build (PyWine 3.12)
 on: [push]
 
 jobs:
@@ -11,34 +11,32 @@ jobs:
 
       - name: Build in Isolated Container
         run: |
-          # 1. Create a container named 'builder' but don't start it yet.
-          #    We set the workdir to /src to match the image's expectation.
-          docker create --name builder --workdir /src cdrx/pyinstaller-windows:python3 /bin/bash -c " \
-            python -m pip install nuitka zstandard && \
-            if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi && \
-            python -m nuitka --standalone --onefile --jobs=16 --output-dir=build_output --output-filename=auto_bypass_service.exe --include-data-dir=src=src src/auto_bypass.py && \
-            python -m nuitka --standalone --onefile --jobs=16 --include-data-dir=src=src --include-data-file=index.html=index.html --include-data-file=build_output/auto_bypass_service.exe=auto_bypass_service.exe --output-dir=release_dist --output-filename=server.exe server.py"
+          # 1. Create container using the successful pywine image
+          # Note: We use 'wine python' for everything inside this image
+          docker create --name builder --workdir /src tobix/pywine:3.12 /bin/bash -c " \
+            wine python -m pip install --upgrade pip && \
+            wine python -m pip install nuitka zstandard && \
+            if [ -f requirements.txt ]; then wine python -m pip install -r requirements.txt; fi && \
+            wine python -m nuitka --standalone --onefile --jobs=8 --output-dir=build_output --output-filename=auto_bypass_service.exe --include-data-dir=src=src src/auto_bypass.py && \
+            wine python -m nuitka --standalone --onefile --jobs=8 --include-data-dir=src=src --include-data-file=index.html=index.html --include-data-file=build_output/auto_bypass_service.exe=auto_bypass_service.exe --output-dir=release_dist --output-filename=server.exe server.py"
 
-          # 2. Copy the source code from the Runner into the container
+          # 2. Copy code in
           docker cp . builder:/src
 
-          # 3. Start the container and attach to it to see logs (this runs the command above)
+          # 3. Run the build
           docker start -a builder
 
-          # 4. Copy the compiled result OUT of the container back to the Runner
-          #    (We use || true to prevent the job from failing if the file is missing, so we can see the error in the next step)
+          # 4. Copy the final .exe out
           docker cp builder:/src/release_dist/server.exe ./server.exe || true
-
-          # 5. Cleanup
           docker rm builder
 
-      - name: Verify Build
+      - name: Verify and Upload
         run: |
           if [ -f server.exe ]; then
-            echo "Build Successful! File size:"
+            echo "Success! Windows Executable created."
             ls -lh server.exe
           else
-            echo "Build Failed! server.exe was not found."
+            echo "Build Failed! Check the logs above for Nuitka errors."
             exit 1
           fi
 
