@@ -1,0 +1,41 @@
+name: Build Python Server
+run-name: Nuitka Build on Xeon Homelab
+on: [push]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      # The Gitea 'ubuntu-latest' image has Python, but explicit setup is safer
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11' 
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          # Assuming you need requirements.txt installed
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          pip install nuitka zstandard
+
+      - name: Compile with Nuitka
+        run: |
+          # --jobs=8 limits usage to prevent crashing your 16GB RAM
+          # --include-data-dir bundles your src folder (JS and CSS)
+          # --include-data-file bundles your index.html
+          python -m nuitka --standalone --onefile \
+            --jobs=8 \
+            --include-data-dir=src=src \
+            --include-data-file=index.html=index.html \
+            --output-filename=server_bin \
+            server.py
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-executable
+          path: server_bin.bin # Nuitka output name on Linux is usually just the name or name.bin

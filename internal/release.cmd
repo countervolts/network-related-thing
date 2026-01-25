@@ -7,7 +7,7 @@ set "TEMP_BUILD_DIR=%LOG_DIR%\dev-release"
 set "LOG_FILE=%LOG_DIR%\release.log"
 set "RELEASE_DIR=%USERPROFILE%\Desktop\release"
 set "PYTHON_DIST_DIR=%TEMP_BUILD_DIR%\py_dist"
-set "ELECTRON_DIST_DIR=electron-wrapper\dist"
+REM set "ELECTRON_DIST_DIR=electron-wrapper\dist" -> Electron build is disabled
 
 REM Change to the project's root directory
 cd ..
@@ -19,7 +19,7 @@ if not exist "%LOG_DIR%" mkdir "%LOG_DIR%"
 if exist "%LOG_FILE%" del "%LOG_FILE%"
 if exist "%TEMP_BUILD_DIR%" rmdir /s /q "%TEMP_BUILD_DIR%"
 if exist "%RELEASE_DIR%" rmdir /s /q "%RELEASE_DIR%"
-if exist "%cd%\server.exe" del "%cd%\server.exe"
+REM if exist "%cd%\server.exe" del "%cd%\server.exe" -> This was for Electron build, no longer needed
 mkdir "%TEMP_BUILD_DIR%"
 mkdir "%PYTHON_DIST_DIR%"
 mkdir "%RELEASE_DIR%"
@@ -83,27 +83,26 @@ echo      - Nuitka compilation of server.exe successful.
 
 echo [+] Python executable built successfully.
 
-echo ===================================================
-echo STEP 2: BUILDING ELECTRON APPLICATION
-echo ===================================================
+REM ===================================================
+REM STEP 2: BUILDING ELECTRON APPLICATION - DISABLED
+REM ===================================================
+REM echo Preparing server.exe for Electron build...
+REM copy "%PYTHON_DIST_DIR%\server.exe" "%cd%\server.exe" /Y >nul
+REM
+REM cd electron-wrapper
+REM echo Building Electron application...
+REM call npm run build >> "%LOG_FILE%" 2>&1
+REM if %errorlevel% neq 0 (
+REM     echo [!] Electron build failed. Check %LOG_FILE% for details.
+REM     cd ..
+REM     pause
+REM     exit /b %errorlevel%
+REM )
+REM echo [+] Electron portable application built successfully.
+REM cd ..
 
-echo Preparing server.exe for Electron build...
-copy "%PYTHON_DIST_DIR%\server.exe" "%cd%\server.exe" /Y >nul
-
-cd electron-wrapper
-echo Building Electron application...
-call npm run build >> "%LOG_FILE%" 2>&1
-if %errorlevel% neq 0 (
-    echo [!] Electron build failed. Check %LOG_FILE% for details.
-    cd ..
-    pause
-    exit /b %errorlevel%
-)
-echo [+] Electron portable application built successfully.
-cd ..
-
 echo ===================================================
-echo STEP 3: FINALIZING RELEASE
+echo STEP 2: FINALIZING RELEASE
 echo ===================================================
 
 echo Copying build artifacts to release folder on Desktop...
@@ -116,13 +115,13 @@ if exist "%PYTHON_DIST_DIR%\server.exe" (
     echo [!] Python executable not found.
 )
 
-REM Copy Electron portable executable
-if exist "%ELECTRON_DIST_DIR%\Network Related Thing.exe" (
-    copy "%ELECTRON_DIST_DIR%\Network Related Thing.exe" "%RELEASE_DIR%\" >nul
-    echo [+] Copied: Network Related Thing.exe
-) else (
-    echo [!] Electron portable executable not found.
-)
+REM Copy Electron portable executable - DISABLED
+REM if exist "%ELECTRON_DIST_DIR%\Network Related Thing.exe" (
+REM     copy "%ELECTRON_DIST_DIR%\Network Related Thing.exe" "%RELEASE_DIR%\" >nul
+REM     echo [+] Copied: Network Related Thing.exe
+REM ) else (
+REM     echo [!] Electron portable executable not found.
+REM )
 
 REM Create ZIP of Python executable
 if exist "%PYTHON_DIST_DIR%\server.exe" (
@@ -134,7 +133,7 @@ if exist "%PYTHON_DIST_DIR%\server.exe" (
 echo.
 echo Cleaning up temporary files...
 if exist "%TEMP_BUILD_DIR%" rmdir /s /q "%TEMP_BUILD_DIR%"
-if exist "%cd%\server.exe" del "%cd%\server.exe"
+REM if exist "%cd%\server.exe" del "%cd%\server.exe" -> This was for Electron build, no longer needed
 echo [+] Cleanup complete.
 
 echo.
