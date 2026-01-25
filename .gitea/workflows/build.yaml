@@ -1,5 +1,5 @@
 name: Build Windows Executable (PyInstaller)
-run-name: PyInstaller Stable Build - Path Fix
+run-name: PyInstaller Stable Build - Absolute Paths
 on: [push]
 
 jobs:
@@ -11,20 +11,19 @@ jobs:
 
       - name: Build in Isolated Container
         run: |
-          # 1. Prepare host directories for persistence
           mkdir -p /tmp/pyinstaller-cache/wine
-
-          # 2. Cleanup
           docker rm -f builder || true
 
-          # 3. Create and Start the container
-          # We mount the workspace to /repo, but we will WORK in /build_area
           docker run --name builder \
             -v /tmp/pyinstaller-cache/wine:/root/.wine \
             -v $(pwd):/repo \
             --workdir /build_area tobix/pywine:3.12 /bin/bash -c " \
-            echo '--- Copying files to internal container path ---' && \
-            cp -r /repo/. . && \
+            echo '--- Checking mounted files ---' && \
+            ls -R /repo && \
+            echo '--- Preparing Internal Build Area ---' && \
+            cp -r /repo/* . && \
+            echo '--- Container Filesystem Check ---' && \
+            find . -maxdepth 2 && \
             echo '--- Syncing Environment ---' && \
             wine python -m pip install --upgrade pip && \
             wine python -m pip install pyinstaller pefile && \
@@ -34,7 +33,7 @@ jobs:
               --name auto_bypass_service \
               --add-data 'src:src' \
               --icon 'favicon.ico' \
-              src/auto_bypass.py && \
+              /build_area/src/auto_bypass.py && \
             echo '--- Building Main Server ---' && \
             wine pyinstaller --noconfirm --onefile --windowed --noupx \
               --name server \
@@ -42,9 +41,8 @@ jobs:
               --add-data 'index.html:.' \
               --add-data 'dist/auto_bypass_service.exe:.' \
               --icon 'favicon.ico' \
-              server.py && \
-            echo '--- Moving result back to repo ---' && \
-            cp dist/server.exe /repo/server.exe"
+              /build_area/server.py && \
+            cp /build_area/dist/server.exe /repo/server.exe"
 
       - name: Verify and Upload
         run: |
