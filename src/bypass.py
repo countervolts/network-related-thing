@@ -37,6 +37,7 @@ IGNORE_LIST = [
 ]
 
 def transport_names():
+    found_instances = []
     try:
         output = subprocess.check_output(["getmac", "/fo", "table", "/nh"], 
                                        universal_newlines=True,
@@ -54,13 +55,15 @@ def transport_names():
                     with winreg.OpenKey(key, sub_name) as subkey:
                         try:
                             net_cfg_id = winreg.QueryValueEx(subkey, 'NetCfgInstanceId')[0]
-                            if net_cfg_id in transport_names:
+                            # Ensure the found NetCfgInstanceId actually corresponds to a MAC address from getmac
+                            if net_cfg_id in transport_names: 
                                 driver_desc = winreg.QueryValueEx(subkey, "DriverDesc")[0]
                                 driver_descriptions.append(driver_desc)
                                 if not mp_transport and driver_desc not in IGNORE_LIST:
                                     mp_transport = net_cfg_id
-                        except FileNotFoundError:
-                            pass
+                        except OSError as e: # Catch OSError for missing registry values
+                            print(f"\033[93m[WARN] Missing registry value in subkey {sub_name}: {e}\033[0m") # Optional debug
+                            pass # Silently ignore subkeys that don't have NetCfgInstanceId
                     subkey_index += 1
                 except OSError:
                     break

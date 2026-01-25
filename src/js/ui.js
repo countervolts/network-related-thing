@@ -686,4 +686,21 @@ document.addEventListener('DOMContentLoaded', () => {
     // Expose functions to the global scope for debugging
     window.logNetworkActivity = logNetworkActivity;
     window.clearNetworkLog = clearNetworkLog;
+
+    // New: Fetch initial client loaded status and dispatch event
+    async function initClientLoadedStatus() {
+        try {
+            const response = await fetch('/api/client-loaded', { method: 'POST' });
+            const data = await response.json();
+            if (response.ok && data.ack) {
+                // Dispatch a custom event with the server's response
+                const event = new CustomEvent('clientLoaded', { detail: data });
+                document.dispatchEvent(event);
+            }
+        } catch (error) {
+            console.error('Error fetching client loaded status:', error);
+        }
+    }
+    initClientLoadedStatus(); // Call on DOMContentLoaded to get server startup info
+
 });

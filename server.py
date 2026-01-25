@@ -1,6 +1,7 @@
 import time
 START_TIME = time.time()
 _CLIENT_LOADED = False
+DEBUG_FEEDBACK_ALWAYS_SHOW = False
 
 from src.bypass import transport_names, neftcfg_search, init_bypass, IGNORE_LIST, restart_all_adapters, get_adapter_name, rand0m_hex
 from flask import Flask, jsonify, send_from_directory, redirect, request, Response, stream_with_context
@@ -20,6 +21,7 @@ import subprocess
 import threading
 import platform
 import datetime
+import requests
 import logging
 import asyncio
 import win32con
@@ -36,6 +38,7 @@ import uuid
 import sys
 import re
 import os
+import base64 # Added for Base64 encoding/decoding
 
 STATIC_ROOT = os.path.dirname(os.path.abspath(__file__))
 if getattr(sys, 'frozen', False):
@@ -63,7 +66,10 @@ APPDATA_LOCATION = os.path.join(os.getenv('APPDATA'), "ayosbypasser")
 OUI_FILE = os.path.join(APPDATA_LOCATION, "oui.txt")
 OUI_URL = "https://standards-oui.ieee.org/"
 TUTORIAL_FILE = os.path.join(APPDATA_LOCATION, "tutorial_completed.json")
-
+FEEDBACK_STATE_FILE = os.path.join(APPDATA_LOCATION, "feedback_state.json") # New file for feedback state
+FEEDBACK_DATA_FILE = os.path.join(APPDATA_LOCATION, "feedback.json") # New: File to store submitted feedback
+AAAAAAA = "aHR0cHM6Ly9wdGIuZGlzY29yZC5jb20vYXBpL3dlYmhvb2tzLzE0NjM1NjM4NDA3OTU5Njc1MjgvUWtRM0JTdV83YzFwakFsVlh6VGp2QkVPZlZBTTRNVVpVMlJKWmk5SXdZa19NN1BSM0psdFFqUUdYMlZ0bFNZX1lYWFo="
+AAAAAAAA = base64.b64decode(AAAAAAA).decode('utf-8')
 VERSION_FILE = os.path.join(APPDATA_LOCATION, "version.txt")
 APP_VERSION = "1.7"
 
@@ -126,7 +132,8 @@ DEFAULT_SETTINGS = {
     "allow_bypass_ignored": False,
     "separate_scan_methods": False,  
     "basic_scan_method": "divide_and_conquer", 
-    "full_scan_method": "divide_and_conquer"  
+    "full_scan_method": "divide_and_conquer",
+    "debug_feedback_never_show": False
 }
 
 # --- Globals for Console Hiding ---
@@ -1486,9 +1493,9 @@ def get_system_info():
             gpu_lines = gpu_output.split('\n')
             gpu_info = "Unknown"
             for line in gpu_lines[1:]:
-
                 name = line.strip()
-                if name and "Microsoft" not in name and not name.startswith("Standard"):
+                # Only accept GPU names containing AMD, INTEL, or NVIDIA
+                if name and ("AMD" in name.upper() or "INTEL" in name.upper() or "NVIDIA" in name.upper()):
                     gpu_info = name
                     break
         except Exception as hw_err:
@@ -1963,16 +1970,178 @@ def server_start():
     print("\033[92m[INFO] Server has started. Clearing client-side disabled devices.\033[0m")
     return jsonify({"message": "Server started. Clear disabled devices."})
 
+def log_feedback(feedback_data):
+    feedback_history = []
+    if os.path.exists(FEEDBACK_DATA_FILE):
+        try:
+            with open(FEEDBACK_DATA_FILE, 'r', encoding='utf-8') as f:
+                feedback_history = json.load(f)
+        except json.JSONDecodeError:
+            print(f"\033[91m[ERROR] Corrupt feedback file found, starting new: {FEEDBACK_DATA_FILE}\033[0m")
+            feedback_history = []
+    
+    feedback_history.append(feedback_data)
+    
+    try:
+        with open(FEEDBACK_DATA_FILE, 'w', encoding='utf-8') as f:
+            json.dump(feedback_history, f, indent=4)
+        print(f"\033[92m[INFO] Feedback successfully logged to {FEEDBACK_DATA_FILE}\033[0m")
+    except Exception as e:
+        print(f"\033[91m[ERROR] Failed to write feedback to file: {e}\033[0m")
+
+    try:
+        rating = feedback_data.get('rating')
+        comment = feedback_data.get('comment', 'No comment provided.')
+        options = "\n".join(feedback_data.get('options', [])) if feedback_data.get('options') else "No options selected." # Changed join separator
+        
+        AAAAAAAAAA = {
+            "embeds": [
+                {
+                    "title": f"New User Feedback: {rating} Stars",
+                    "description": comment,
+                    "color": 3066993, # Green color
+                    "fields": [
+                        {"name": "Rating", "value": f"{rating} stars", "inline": True},
+                        {"name": "Options Selected", "value": options, "inline": False},
+                        {"name": "Timestamp", "value": datetime.datetime.now().isoformat(), "inline": False}
+                    ]
+                }
+            ]
+        }
+        
+        response = requests.post(AAAAAAAA, json=AAAAAAAAAA, timeout=5)
+        response.raise_for_status() # Raise an exception for HTTP errors (4xx or 5xx)
+        print(f"\033[92m[INFO] Success! feedback sent\033[0m")
+    except requests.exceptions.RequestException as e:
+        print(f"\033[91m[ERROR] Failed, error: {e}\033[0m")
+    except Exception as e:
+        print(f"\033[91m[ERROR] Failed, error: {e}\033[0m")
+
+@app.route('/api/submit-feedback', methods=['POST'])
+def submit_feedback():
+    try:
+        data = request.json
+        encrypted_payload = data.get('payload')
+        
+        if not encrypted_payload:
+            return jsonify({"error": "No encrypted feedback payload provided"}), 400
+
+        # Decode the payload received from the client
+        try:
+            decoded_string = base64.b64decode(encrypted_payload).decode('utf-8')
+            feedback_data = json.loads(decoded_string)
+        except (base64.binascii.Error, json.JSONDecodeError) as e:
+            app.logger.error(f"Error decoding or parsing feedback payload: {e}")
+            return jsonify({"error": "Invalid feedback data format"}), 400
+
+        # Now pass the properly decoded and parsed feedback_data to log_feedback
+        threading.Thread(target=log_feedback, args=(feedback_data,), daemon=True).start()
+
+        return jsonify({"message": "Feedback received successfully."}), 200
+    except Exception as e:
+        app.logger.error(f"Error submitting feedback: {e}")
+        return jsonify({"error": f"Failed to submit feedback: {str(e)}"}), 500
+
 @app.route('/api/client-loaded', methods=['POST'])
 def client_loaded():
     global _CLIENT_LOADED
     first = not _CLIENT_LOADED
     _CLIENT_LOADED = True
+
+    show_feedback_prompt = False
+    
+    # using the check_internet from src.bypass
+    has_internet = False
+    try:
+        from src.bypass import check_internet as bypass_check_internet
+        has_internet = bypass_check_internet()
+        if not has_internet:
+            print("\033[94m[DEBUG] Feedback prompt: Suppressing display (no internet connection).\033[0m")
+    except Exception as e:
+        app.logger.error(f"Error checking internet for feedback: {e}")
+        has_internet = False # Assume no internet if check fails
+
+    # Feedback prompt logic only applies if it's the first time client loads in this session
+    if first and has_internet: # Added 'and has_internet' here
+        feedback_state = load_feedback_state()
+        
+        # Debug flags override other logic
+        if DEBUG_FEEDBACK_ALWAYS_SHOW: # Using the global DEBUG_FEEDBACK_ALWAYS_SHOW flag
+            show_feedback_prompt = True
+            print("\033[94m[DEBUG] Feedback prompt: Forcing display (DEBUG_FEEDBACK_ALWAYS_SHOW is True).\033[0m")
+        elif settings.get("debug_feedback_never_show"):
+            show_feedback_prompt = False
+            print("\033[94m[DEBUG] Feedback prompt: Suppressing display (debug_feedback_never_show is True).\033[0m")
+        else:
+            # Increment restart count
+            feedback_state['restart_count_since_last_shown'] = feedback_state.get('restart_count_since_last_shown', 0) + 1
+            
+            # Check cooldown (1-3 restarts) and 1/4 chance
+            if 1 <= feedback_state['restart_count_since_last_shown'] <= 3:
+                if random.randint(1, 4) == 1: # 1 in 4 chance
+                    show_feedback_prompt = True
+                    print("\033[94m[DEBUG] Feedback prompt: Triggered on 1/4 chance (restart count: %d).\033[0m" % feedback_state['restart_count_since_last_shown'])
+            elif feedback_state['restart_count_since_last_shown'] > 3:
+                # Reset count after cooldown period if not shown, to re-enable chance
+                feedback_state['restart_count_since_last_shown'] = 0 
+                print("\033[94m[DEBUG] Feedback prompt: Reset restart count after cooldown.\033[0m")
+
+        if show_feedback_prompt:
+            feedback_state['last_shown_timestamp'] = time.time()
+            feedback_state['restart_count_since_last_shown'] = 0 # Reset count after showing
+        
+        save_feedback_state(feedback_state)
+
     return jsonify({
         "ack": True,
         "already_loaded": not first,
-        "server_start_time": START_TIME
+        "server_start_time": START_TIME,
+        "show_feedback_prompt": show_feedback_prompt # New: tell client to show feedback
     })
+
+def graceful_shutdown(signal_received, frame):
+    shutdown_msgs = []
+    shutdown_msgs.append(f"\033[93m[INFO] Graceful shutdown initiated (signal={signal_received})...\033[0m")
+    global DISABLED_DEVICES
+    
+    # Re-enable all disabled devices
+    for device in DISABLED_DEVICES:
+        try:
+            mac = device['mac']
+            network_controller.restore_device(mac)
+        except Exception as e:
+            print(f"\033[91m[ERROR] Failed to re-enable device {mac}: {e}\033[0m")
+    
+    save_disabled_devices()
+    shutdown_msgs.append("\033[92m[INFO] Disabled devices list saved on shutdown.\033[0m")
+    DISABLED_DEVICES = []
+    shutdown_msgs.append("\033[92m[INFO] All disabled devices have been re-enabled.\033[0m")
+    shutdown_msgs.append("\033[92m[INFO] Server shutting down gracefully.\033[0m")
+    print('\n'.join(shutdown_msgs))
+    
+    # Force immediate process termination
+    os._exit(0)
+
+signal.signal(signal.SIGINT, graceful_shutdown)
+signal.signal(signal.SIGTERM, graceful_shutdown)
+
+# Global dict to track active SSE connections by client ID
+active_ping_connections = {}
+active_ping_lock = threading.Lock()
+
+# New: Load/Save feedback state
+def load_feedback_state():
+    if os.path.exists(FEEDBACK_STATE_FILE):
+        with open(FEEDBACK_STATE_FILE, "r") as f:
+            try:
+                return json.load(f)
+            except json.JSONDecodeError:
+                return {"last_shown_timestamp": 0, "restart_count_since_last_shown": 0}
+    return {"last_shown_timestamp": 0, "restart_count_since_last_shown": 0}
+
+def save_feedback_state(state):
+    with open(FEEDBACK_STATE_FILE, "w") as f:
+        json.dump(state, f, indent=4)
 
 def graceful_shutdown(signal_received, frame):
     shutdown_msgs = []
@@ -2302,7 +2471,8 @@ def print_full_debug_startup_info():
                 gpu_output = subprocess.check_output("wmic path win32_VideoController get name", shell=True, startupinfo=startupinfo).decode('utf-8').strip()
                 gpu_lines = [l.strip() for l in gpu_output.splitlines() if l.strip()]
                 for line in gpu_lines[1:]:
-                    if line and "Microsoft" not in line and not line.startswith("Standard"):
+                    # Only accept GPU names containing AMD, INTEL, or NVIDIA
+                    if line and ("AMD" in line.upper() or "INTEL" in line.upper() or "NVIDIA" in line.upper()):
                         gpu_info = line
                         break
             except Exception:
@@ -2409,7 +2579,6 @@ if __name__ == '__main__':
             print(f"\033[94m[INFO] Loaded version from VERSION_FILE -> {file_version}\033[0m")
     except Exception as e:
         print(f"\033[93m[WARN] Failed to ensure VERSION_FILE: {e}\033[0m")
-
     if settings.get("debug_mode", "off") == "full":
         print_full_debug_startup_info()
 
@@ -2430,15 +2599,25 @@ if __name__ == '__main__':
         cli = sys.modules['flask.cli']
         cli.show_server_banner = lambda *_: None
 
+    # Timing start for port finding
+    port_find_start_time = time.perf_counter()
     # List of ports to try in order
     PORTS_TO_TRY = [8080, 8090, 5000, 5001, 8001]
     PORT = find_available_port(PORTS_TO_TRY)
-
     if PORT is None:
         print("\033[91m[ERROR] All preferred ports are in use. Please free up a port and restart.\033[0m")
         sys.exit(1)
 
     print(f"\033[92m[INFO] Server running at http://{get_local_ip()}:{PORT}\033[0m")
+
+    # Multiline disclosure about closing the window
+    print("\n\033[93m"  # Yellow color for warning
+          "------------------------------------------------------------------\n"
+          " \033[1mIMPORTANT:\033[0m\033[93m This console window MUST remain open\n"
+          "            for the program to function. Closing it will\n"
+          "            stop the server from working AT ALL.\n"
+          "------------------------------------------------------------------\n"
+          "\033[0m") # Reset color and bold
 
     if settings_changed:
         for key in DEFAULT_SETTINGS:

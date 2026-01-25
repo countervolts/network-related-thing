@@ -1208,15 +1208,13 @@
     <script src="src/js/auto.js"></script>
     <script src="src/js/tutorial.js"></script>
     <script src="src/js/ui.js"></script>
-
+    <script src="src/js/feedback.js"></script> <!-- New script file -->
     <script>
+        // Consolidate main DOMContentLoaded logic here.
+        // The previous two smaller DOMContentLoaded blocks are removed for clarity and correctness.
         document.addEventListener('DOMContentLoaded', () => {
             if (window.updateActiveNavLink) window.updateActiveNavLink();
-            fetch('/api/client-loaded', { method: 'POST' })
-                .catch(err => console.error('Failed to report client load:', err));
-        });
 
-        document.addEventListener('DOMContentLoaded', () => {
             const showViewFromHash = () => {
                 const hash = window.location.hash || '#home';
                 const views = {
@@ -1268,7 +1266,7 @@
                 }
             };
 
-            window.updateActiveNavLink = updateActiveNavLink; // stick this on window so we can call it from other scripts
+            window.updateActiveNavLink = updateActiveNavLink;
 
             window.addEventListener('hashchange', () => {
                 showViewFromHash();
@@ -1278,8 +1276,15 @@
             showViewFromHash();
             updateActiveNavLink();
 
+            // Fetch client-loaded status and dispatch custom event
             fetch('/api/client-loaded', { method: 'POST' })
-                .catch(err => console.error('Failed to report client load:', err));
+                .then(response => response.json())
+                .then(data => {
+                    // Dispatch a custom event with the server's response
+                    const event = new CustomEvent('clientLoaded', { detail: data });
+                    document.dispatchEvent(event);
+                })
+                .catch(err => console.error('Failed to report client load or dispatch event:', err));
 
             // --- settings panel stuff ---
             const settingsFab = document.getElementById('settings-fab');
@@ -1396,5 +1401,35 @@
             }
         });
     </script>
+
+    <div id="feedbackModalOverlay" class="feedback-modal-overlay">
+        <div class="feedback-modal-content">
+            <button class="close-btn" id="closeFeedbackModalBtn">×</button>
+            <h2 class="feedback-title">Feedback</h2>
+            <p class="feedback-description">Your feedback is important! Please share your experience.</p>
+            
+            <div class="star-rating" id="starRatingContainer">
+                <span class="star" data-value="1">⭐</span>
+                <span class="star" data-value="2">⭐</span>
+                <span class="star" data-value="3">⭐</span>
+                <span class="star" data-value="4">⭐</span>
+                <span class="star" data-value="5">⭐</span>
+            </div>
+
+            <div class="feedback-options-container" id="feedbackOptionsContainer" style="display: none;">
+                <h3>What would you like to tell us? (select all that apply)</h3>
+                <div id="dynamicFeedbackOptions" class="dynamic-options-grid">
+                    <!-- Dynamic checkboxes will be inserted here -->
+                </div>
+            </div>
+
+            <div class="feedback-comment-container" style="display: none;">
+                <label for="feedbackComment">Additional Comments:</label>
+                <textarea id="feedbackComment" placeholder="Tell us more..." rows="4"></textarea>
+            </div>
+
+            <button id="sendFeedbackBtn" class="btn btn-primary" disabled>Send Feedback</button>
+        </div>
+    </div>
 </body>
 </html>

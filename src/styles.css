@@ -3838,3 +3838,218 @@ body.loaded .close-fab {
 .mac-address {
     font-weight: 600;
 }
+
+/* --- Feedback Modal --- */
+.feedback-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 3000;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+}
+
+.feedback-modal-overlay[style*="display: flex;"] {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.feedback-modal-content {
+    background-color: var(--bg-primary);
+    width: 90vw;
+    max-width: 600px; /* Adjust max-width as needed */
+    border-radius: 16px;
+    box-shadow: 0 10px 40px var(--shadow-color);
+    display: flex;
+    flex-direction: column;
+    padding: 30px;
+    position: relative;
+    transform: scale(0.95);
+    transition: transform 0.3s var(--ease-out-quart);
+}
+
+.feedback-modal-overlay[style*="display: flex;"] .feedback-modal-content {
+    transform: scale(1);
+}
+
+.feedback-modal-content .close-btn {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    color: var(--text-tertiary);
+    cursor: pointer;
+    line-height: 1;
+    padding: 5px;
+    transition: color 0.2s ease;
+}
+
+.feedback-modal-content .close-btn:hover {
+    color: var(--accent);
+}
+
+.feedback-title {
+    font-size: 1.8rem;
+    color: var(--text-primary);
+    margin-bottom: 5px;
+}
+
+.feedback-description {
+    color: var(--text-secondary);
+    font-size: 1.1rem;
+    margin-bottom: 20px;
+}
+
+.star-rating {
+    display: flex;
+    justify-content: center;
+    gap: 5px;
+    font-size: 2.5rem; /* Larger stars */
+    cursor: pointer;
+    margin-bottom: 20px;
+}
+
+.star-rating .star {
+    opacity: 0.3; /* Default dim state */
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.star-rating .star:hover {
+    transform: scale(1.1);
+}
+
+.star-rating .star.selected {
+    opacity: 1; /* Bright yellow when selected */
+    filter: grayscale(0) brightness(1.2); /* Make it glow slightly */
+}
+
+/* Style for comment section */
+.feedback-comment-container {
+    text-align: left;
+}
+
+.feedback-comment-container label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.feedback-comment-container textarea {
+    width: calc(100% - 20px);
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background-color: var(--bg-tertiary);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 1rem;
+    resize: vertical; /* Allow vertical resizing */
+    min-height: 80px;
+}
+
+.feedback-comment-container textarea::placeholder {
+    color: var(--text-tertiary);
+}
+
+.feedback-options-container {
+    text-align: left;
+}
+
+.feedback-options-container h3 {
+    font-size: 1.1rem;
+    color: var(--text-primary);
+    margin-bottom: 15px;
+}
+
+.dynamic-options-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.dynamic-options-grid label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background-color: var(--bg-tertiary);
+    padding: 10px 15px;
+    border-radius: 8px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.dynamic-options-grid label:hover {
+    background-color: color-mix(in srgb, var(--accent) 5%, transparent);
+    border-color: var(--accent);
+}
+
+.dynamic-options-grid input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--text-secondary);
+    border-radius: 4px;
+    background-color: transparent;
+    display: grid;
+    place-content: center;
+    cursor: pointer;
+}
+
+.dynamic-options-grid input[type="checkbox"]::before {
+    content: "";
+    width: 12px;
+    height: 12px;
+    transform: scale(0);
+    transition: transform 0.1s ease;
+    box-shadow: inset 1em 1em var(--accent);
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+    background-color: var(--accent); /* Fallback for browsers that don't support clip-path */
+}
+
+.dynamic-options-grid input[type="checkbox"]:checked {
+    border-color: var(--accent);
+    background-color: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.dynamic-options-grid input[type="checkbox"]:checked::before {
+    transform: scale(1);
+}
+
+#sendFeedbackBtn {
+    margin-top: 20px;
+    align-self: flex-end; /* Align to the right within flex container */
+}
+
+/* Base button styles from ui.js / styles.css for consistency */
+.btn.btn-primary {
+    background-color: var(--accent);
+    color: var(--text-inverted);
+    padding: 10px 20px;
+    border-radius: 8px;
+    border: none;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+.btn.btn-primary:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--accent) 85%, black);
+    transform: translateY(-1px);
+}
+
+.btn.btn-primary:disabled {
+    background-color: var(--bg-tertiary);
+    color: var(--text-tertiary);
+    cursor: not-allowed;
+    opacity: 0.7;
+}
