@@ -1,7 +1,7 @@
 import time
 START_TIME = time.time()
 _CLIENT_LOADED = False
-DEBUG_FEEDBACK_ALWAYS_SHOW = False
+DEBUG_FEEDBACK_ALWAYS_SHOW = True
 
 from src.bypass import transport_names, neftcfg_search, init_bypass, IGNORE_LIST, restart_all_adapters, get_adapter_name, rand0m_hex
 from flask import Flask, jsonify, send_from_directory, redirect, request, Response, stream_with_context
