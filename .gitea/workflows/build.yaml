@@ -1,5 +1,5 @@
-name: Build Python Server
-run-name: Nuitka Build on Xeon Homelab
+name: Build Multi-Stage Python Server
+run-name: Nuitka Build (Auto-Bypass + Server)
 on: [push]
 
 jobs:
@@ -9,33 +9,42 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      # The Gitea 'ubuntu-latest' image has Python, but explicit setup is safer
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11' 
+          python-version: '3.12' 
 
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
-          # Assuming you need requirements.txt installed
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
           pip install nuitka zstandard
 
-      - name: Compile with Nuitka
+      - name: Step 1 - Compile Auto-Bypass Service
         run: |
-          # --jobs=8 limits usage to prevent crashing your 16GB RAM
-          # --include-data-dir bundles your src folder (JS and CSS)
-          # --include-data-file bundles your index.html
+          # We compile this first so we can embed it in the next step
           python -m nuitka --standalone --onefile \
-            --jobs=8 \
+            --jobs=16 \
+            --output-dir=build_output \
+            --output-filename=auto_bypass_service.bin \
+            --include-data-dir=src=src \
+            src/auto_bypass.py
+
+      - name: Step 2 - Compile Main Server (Embedding Step 1)
+        run: |
+          # Now we compile server.py and tell Nuitka to include the bin we just made
+          python -m nuitka --standalone --onefile \
+            --jobs=16 \
             --include-data-dir=src=src \
             --include-data-file=index.html=index.html \
-            --output-filename=server_bin \
+            --include-data-file=favicon.ico=favicon.ico \
+            --include-data-file=build_output/auto_bypass_service.bin=auto_bypass_service.bin \
+            --output-dir=release_dist \
+            --output-filename=final_server \
             server.py
 
-      - name: Upload Build Artifact
+      - name: Upload Final Release
         uses: actions/upload-artifact@v4
         with:
-          name: server-executable
-          path: server_bin.bin # Nuitka output name on Linux is usually just the name or name.bin
+          name: server-bundle
+          path: release_dist/final_server.bin
