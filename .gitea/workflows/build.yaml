@@ -11,32 +11,41 @@ jobs:
 
       - name: Build in Isolated Container
         run: |
-          # 1. Create container using the successful pywine image
-          # Note: We use 'wine python' for everything inside this image
+          # 1. Clean up any leftover zombie containers from previous failed runs
+          docker rm -f builder || true
+
+          # 2. Create the builder container
+          # We use 'wine python' because this image runs the Windows version of Python 3.12 via Wine
           docker create --name builder --workdir /src tobix/pywine:3.12 /bin/bash -c " \
+            echo 'Updating Pip...' && \
             wine python -m pip install --upgrade pip && \
+            echo 'Installing Nuitka and dependencies...' && \
             wine python -m pip install nuitka zstandard && \
             if [ -f requirements.txt ]; then wine python -m pip install -r requirements.txt; fi && \
+            echo 'Starting Nuitka Build 1 (Service)...' && \
             wine python -m nuitka --standalone --onefile --jobs=8 --output-dir=build_output --output-filename=auto_bypass_service.exe --include-data-dir=src=src src/auto_bypass.py && \
+            echo 'Starting Nuitka Build 2 (Server)...' && \
             wine python -m nuitka --standalone --onefile --jobs=8 --include-data-dir=src=src --include-data-file=index.html=index.html --include-data-file=build_output/auto_bypass_service.exe=auto_bypass_service.exe --output-dir=release_dist --output-filename=server.exe server.py"
 
-          # 2. Copy code in
+          # 3. Copy your local source code into the container
           docker cp . builder:/src
 
-          # 3. Run the build
+          # 4. Start the build process and stream logs
           docker start -a builder
 
-          # 4. Copy the final .exe out
+          # 5. Extract the finished .exe from the container
           docker cp builder:/src/release_dist/server.exe ./server.exe || true
-          docker rm builder
+          
+          # 6. Final cleanup of the container
+          docker rm -f builder
 
       - name: Verify and Upload
         run: |
           if [ -f server.exe ]; then
-            echo "Success! Windows Executable created."
+            echo "Build Successful! File details:"
             ls -lh server.exe
           else
-            echo "Build Failed! Check the logs above for Nuitka errors."
+            echo "Error: server.exe was not created. Check Nuitka logs above."
             exit 1
           fi
 
