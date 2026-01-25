@@ -1,5 +1,5 @@
 name: Build Windows Executable (PyInstaller)
-run-name: PyInstaller Stable Build - No UPX
+run-name: PyInstaller Stable Build - Path Fix
 on: [push]
 
 jobs:
@@ -14,15 +14,17 @@ jobs:
           # 1. Prepare host directories for persistence
           mkdir -p /tmp/pyinstaller-cache/wine
 
-          # 2. Cleanup old container
+          # 2. Cleanup
           docker rm -f builder || true
 
-          # 3. Run the build with Workspace Volume
-          # Using --noupx to avoid compression errors and AV flags
+          # 3. Create and Start the container
+          # We mount the workspace to /repo, but we will WORK in /build_area
           docker run --name builder \
             -v /tmp/pyinstaller-cache/wine:/root/.wine \
-            -v $(pwd):/src \
-            --workdir /src tobix/pywine:3.12 /bin/bash -c " \
+            -v $(pwd):/repo \
+            --workdir /build_area tobix/pywine:3.12 /bin/bash -c " \
+            echo '--- Copying files to internal container path ---' && \
+            cp -r /repo/. . && \
             echo '--- Syncing Environment ---' && \
             wine python -m pip install --upgrade pip && \
             wine python -m pip install pyinstaller pefile && \
@@ -30,35 +32,31 @@ jobs:
             echo '--- Building Service ---' && \
             wine pyinstaller --noconfirm --onefile --windowed --noupx \
               --name auto_bypass_service \
-              --add-data 'src;src' \
+              --add-data 'src:src' \
               --icon 'favicon.ico' \
               src/auto_bypass.py && \
             echo '--- Building Main Server ---' && \
             wine pyinstaller --noconfirm --onefile --windowed --noupx \
               --name server \
-              --add-data 'src;src' \
-              --add-data 'index.html;.' \
-              --add-data 'dist/auto_bypass_service.exe;.' \
+              --add-data 'src:src' \
+              --add-data 'index.html:.' \
+              --add-data 'dist/auto_bypass_service.exe:.' \
               --icon 'favicon.ico' \
-              server.py"
+              server.py && \
+            echo '--- Moving result back to repo ---' && \
+            cp dist/server.exe /repo/server.exe"
 
-          # 4. Move the finished exe to the root of the workspace
-          # Since we mounted the volume, 'dist' is right here in $(pwd)
-          mv dist/server.exe ./server.exe
-
-      - name: Verify Workspace
+      - name: Verify and Upload
         run: |
-          echo "Checking for server.exe in $(pwd)"
           if [ -f server.exe ]; then
             ls -lh server.exe
           else
-            echo "Build failed - server.exe not found in dist folder."
+            echo "Build failed - server.exe not found."
             exit 1
           fi
 
       - name: Upload Windows Executable
         uses: actions/upload-artifact@v4
         with:
-          name: windows-server-pyinstaller
+          name: windows-server-build
           path: server.exe
-          if-no-files-found: error
