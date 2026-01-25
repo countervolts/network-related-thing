@@ -1,5 +1,5 @@
-name: Build Windows Executable (PyInstaller)
-run-name: PyInstaller Debug Build - Console Enabled
+name: build win exe
+run-name: pyinstaller build
 on: [push]
 
 jobs:
@@ -54,5 +54,5 @@ jobs:
       - name: Upload Windows Executable
         uses: actions/upload-artifact@v3
         with:
-          name: windows-server-debug-build
+          name: server-build
           path: server.exe
