@@ -1,5 +1,5 @@
-name: Build Windows Executable
-run-name: Nuitka Persistent Build v3
+name: Build Windows Executable (PyInstaller)
+run-name: PyInstaller Stable Build
 on: [push]
 
 jobs:
@@ -11,60 +11,56 @@ jobs:
 
       - name: Build in Isolated Container
         run: |
-          # 1. Prepare host directories for caching (ensures they survive job cleanup)
-          mkdir -p /tmp/nuitka-cache/wine
-          mkdir -p /tmp/nuitka-cache/downloads
+          # 1. Prepare host directories for persistence
+          mkdir -p /tmp/pyinstaller-cache/wine
 
           # 2. Cleanup old container
           docker rm -f builder || true
 
-          # 3. Create container with BIND MOUNTS (Host Path -> Container Path)
-          # We use /root/.wine and /root/.cache/Nuitka to store everything permanently
+          # 3. Create container with Bind Mount for the Wine prefix
           docker create --name builder \
-            -v /tmp/nuitka-cache/wine:/root/.wine \
-            -v /tmp/nuitka-cache/downloads:/root/.cache/Nuitka \
+            -v /tmp/pyinstaller-cache/wine:/root/.wine \
             --workdir /b tobix/pywine:3.12 /bin/bash -c " \
-            echo '--- Checking Pip ---' && \
+            echo '--- Syncing Environment ---' && \
             wine python -m pip install --upgrade pip && \
-            wine python -m pip install nuitka zstandard pefile && \
+            wine python -m pip install pyinstaller && \
             if [ -f requirements.txt ]; then wine python -m pip install -r requirements.txt; fi && \
-            echo '--- Starting Build 1 (Service) ---' && \
-            wine python -m nuitka \
-              --assume-yes-for-downloads \
-              --windows-imports-full-scanner \
-              --standalone --onefile --jobs=8 \
-              --output-dir=out1 --output-filename=auto_bypass_service.exe \
-              --include-data-dir=src=src src/auto_bypass.py && \
-            echo '--- Starting Build 2 (Server) ---' && \
-            wine python -m nuitka \
-              --assume-yes-for-downloads \
-              --windows-imports-full-scanner \
-              --standalone --onefile --jobs=8 \
-              --include-data-dir=src=src \
-              --include-data-file=index.html=index.html \
-              --include-data-file=out1/auto_bypass_service.exe=auto_bypass_service.exe \
-              --output-dir=release_dist --output-filename=server.exe server.py"
+            echo '--- Building Service ---' && \
+            wine pyinstaller --noconfirm --onefile --windowed \
+              --name auto_bypass_service \
+              --add-data 'src;src' \
+              --icon 'favicon.ico' \
+              src/auto_bypass.py && \
+            echo '--- Building Main Server ---' && \
+            wine pyinstaller --noconfirm --onefile --windowed \
+              --name server \
+              --add-data 'src;src' \
+              --add-data 'index.html;.' \
+              --add-data 'dist/auto_bypass_service.exe;.' \
+              --icon 'favicon.ico' \
+              server.py"
 
-          # 4. Copy code to the short path /b
+          # 4. Copy code into container
           docker cp . builder:/b
 
-          # 5. Run the build
+          # 5. Execute Build
           docker start -a builder
 
-          # 6. Extract result
-          docker cp builder:/b/release_dist/server.exe ./server.exe || true
+          # 6. Extract the final server executable
+          docker cp builder:/b/dist/server.exe ./server.exe || true
 
       - name: Verify and Upload
         run: |
           if [ -f server.exe ]; then
+            echo "SUCCESS: Windows build completed."
             ls -lh server.exe
           else
-            echo "Build failed - check logs above for Nuitka errors."
+            echo "FAILURE: server.exe not found."
             exit 1
           fi
 
       - name: Upload Windows Executable
         uses: actions/upload-artifact@v4
         with:
-          name: windows-server-build
+          name: windows-server-pyinstaller
           path: server.exe
