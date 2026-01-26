@@ -15,6 +15,7 @@ All notable changes to this project will be documented in this file (only user-r
 
 - Feedback
   - on startup there is a 1/4 chance to give feedback
+
 ### Removed
 - Removed `Netifaces` due to it requiring c++ build tools, this should allow the `./pyinstaller.cmd` to work (and general source building)
 
