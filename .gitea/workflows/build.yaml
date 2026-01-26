@@ -27,18 +27,19 @@ jobs:
             echo '--- Building Service ---' && \
             wine pyinstaller --noconfirm --onefile --console --noupx \
               --name auto_bypass_service \
+              --add-data 'src:src' \
               --icon 'favicon.ico' \
               src/auto_bypass.py && \
             echo '--- Building Main Server ---' && \
             wine pyinstaller --noconfirm --onefile --console --noupx \
               --name server \
+              --add-data 'src:src' \
               --add-data 'index.html:.' \
               --add-data 'dist/auto_bypass_service.exe:.' \
               --icon 'favicon.ico' \
               server.py"
 
           # 3. Inject code
-          # Note: We copy everything so PyInstaller can trace the imports in 'src'
           docker cp . builder:/build_area
 
           # 4. Run build
