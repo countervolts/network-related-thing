@@ -349,7 +349,7 @@ document.addEventListener('DOMContentLoaded', () => {
         closeFab.addEventListener('click', async () => {
             const confirmed = await window['showConfirmation'](
                 'Close Application',
-                'Are you sure you want to close the application? All network devices will be restored to their original state.',
+                'Are you sure you want to close the application? This will also clean up some other things.',
                 'Close',
                 'Cancel'
             );

@@ -15,6 +15,15 @@ All notable changes to this project will be documented in this file (only user-r
 
 - Feedback
   - on startup there is a 1/4 chance to give feedback
+  - there is a setting within the developer section to disable this appearing entirely
+
+### Improved
+- improved how changelog appears in the updater tab, now cleanly shows indendations and other markdown aspects
+- allows users to see older changelogs within the updater tab
+- improved gpu detection for the about you container
+
+### Fixed
+- fixed an issue when not running as admin and having the settings `run_as_admin` enabled would make the console not appear
 
 ### Removed
 - Removed `Netifaces` due to it requiring c++ build tools, this should allow the `./pyinstaller.cmd` to work (and general source building)

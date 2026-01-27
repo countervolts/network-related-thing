@@ -881,6 +881,22 @@
                                             <span class="toggle-slider"></span>
                                         </label>
                                     </div>
+                                    <!-- NEW: Never Show Feedback Prompt Toggle -->
+                                    <div class="setting-item" data-search-term="feedback disable hide prompt never show">
+                                        <div class="setting-content">
+                                            <label for="debugFeedbackNeverShowToggle" class="setting-label">
+                                                <div class="setting-header">
+                                                    <span>Never Show Feedback Prompt</span>
+                                                    <div class="inline-info-icon" id="debugFeedbackNeverShowInfo">?</div>
+                                                </div>
+                                            </label>
+                                            <p class="setting-description">If enabled, the feedback prompt will never appear on startup.</p>
+                                        </div>
+                                        <label class="toggle-switch">
+                                            <input type="checkbox" id="debugFeedbackNeverShowToggle">
+                                            <span class="toggle-slider"></span>
+                                        </label>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -933,9 +949,15 @@
                 </div>
                 <div class="updater-sidebar">
                     <div class="settings-section">
-                        <div class="section-title">Changelog</div>
+                        <div class="section-title-group"> <!-- New wrapper for title and selector -->
+                            <div class="section-title">Changelog</div>
+                            <select id="changelogVersionSelect" class="styled-select changelog-version-selector">
+                                <option value="latest">Latest Version</option>
+                                <!-- Other versions will be populated here by JavaScript -->
+                            </select>
+                        </div>
                         <div id="changelogContainer" class="changelog-container">
-                            <p>Click "Check for Updates" to load the latest information.</p>
+                            <p>Loading changelog...</p>
                         </div>
                     </div>
                 </div>

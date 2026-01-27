@@ -62,7 +62,7 @@ def transport_names():
                                 if not mp_transport and driver_desc not in IGNORE_LIST:
                                     mp_transport = net_cfg_id
                         except OSError as e: # Catch OSError for missing registry values
-                            print(f"\033[93m[WARN] Missing registry value in subkey {sub_name}: {e}\033[0m") # Optional debug
+                            # print(f"\033[93m[WARN] Missing registry value in subkey {sub_name}: {e}\033[0m") # Optional debug
                             pass # Silently ignore subkeys that don't have NetCfgInstanceId
                     subkey_index += 1
                 except OSError:

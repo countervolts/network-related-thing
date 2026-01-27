@@ -2655,18 +2655,59 @@ body.loaded .close-fab {
     margin-bottom: 0;
 }
 
+.section-title-group {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+}
+
+.changelog-version-selector {
+    width: auto; /* Allow content-based width to adapt, but respect min/max */
+    min-width: 120px; /* Make it smaller but still readable */
+    max-width: 150px; /* Ensure it doesn't get too wide */
+    padding: 4px 8px; /* Reduce padding to make it physically smaller */
+    font-size: 0.85em; /* Slightly smaller font size */
+    border-radius: 6px;
+    background-color: var(--bg-tertiary);
+    border-color: var(--border);
+    color: var(--text-secondary);
+    /* Inherit default dropdown styles */
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-image: url('data:image/svg+xml;charset=UTF-8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-chevron-down"><polyline points="6 9 12 15 18 9"></polyline></svg>');
+    background-repeat: no-repeat;
+    background-position: right 6px center; /* Adjust arrow position */
+    background-size: 14px; /* Slightly smaller arrow icon */
+    padding-right: 25px; /* Make space for the smaller arrow and new padding */
+    margin-top: -15px; /* Move it slightly higher */
+}
+
+.changelog-version-selector:focus {
+    border-color: var(--accent);
+    outline: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
 #updaterView .changelog-version h3 {
     font-size: 1.1em;
     margin-bottom: 12px;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 10px; /* Space between version and date/badge */
+    flex-wrap: wrap; /* Allow wrapping on smaller screens */
 }
 
 #updaterView .changelog-date {
-    font-size: 0.8em;
-    font-weight: 400;
-    color: var(--text-secondary);
+    font-size: 0.85em; /* Slightly larger than before */
+    font-weight: 500; /* Bolder */
+    color: var(--text-tertiary); /* More subtle color */
+    flex-shrink: 0; /* Prevent from shrinking */
+    margin-left: auto; /* Push to the right */
 }
 
 #updaterView .changelog-version h4 {
@@ -2690,7 +2731,7 @@ body.loaded .close-fab {
     font-size: 14px;
     color: var(--text-secondary);
     margin-bottom: 6px;
-    padding-left: 15px;
+    padding-left: 20px;
     position: relative;
     line-height: 1.5;
     white-space: pre-wrap;
@@ -2699,19 +2740,74 @@ body.loaded .close-fab {
 #updaterView .changelog-version li::before {
     content: '•';
     position: absolute;
-    left: 0;
+    left: 5px; /* Position of the bullet for the first level */
     color: var(--accent);
+    font-size: 1em;
 }
 
+#updaterView .changelog-version li ul {
+    margin-top: 5px;
+    margin-bottom: 5px;
+    padding-left: 15px; /* Add padding to the nested UL itself for visual hierarchy */
+}
+
+/* Styles for second level and deeper list items (any LI that is a child of another LI) */
+#updaterView .changelog-version li li {
+    font-size: 0.9em; 
+    color: var(--text-tertiary);
+    margin-bottom: 4px;
+    padding-left: 18px; /* Additional padding for nested list item content */
+    line-height: 1.4;
+    /* Overrides properties from the general 'li' rule for nested items */
+}
+
+#updaterView .changelog-version li li::before {
+    content: '↳'; 
+    left: 0; /* Position relative to the nested li's padding-left */
+    color: var(--text-tertiary);
+    font-size: 1.1em;
+}
 #updaterView .latest-badge {
-    background-color: var(--success);
-    color: #fff;
-    font-size: 10px;
-    font-weight: 600;
-    padding: 3px 6px;
+    background-color: color-mix(in srgb, var(--accent) 20%, transparent); /* More subtle accent color */
+    color: var(--accent); /* Text color matches accent */
+    border: 1px solid var(--accent); /* Border with accent color */
+    padding: 3px 8px; /* Adjusted padding */
+    border-radius: 999px; /* Pill shape */
+    font-size: 0.75em; /* Slightly smaller font */
+    font-weight: 700; /* Bolder text */
+    display: flex; /* For icon alignment */
+    align-items: center;
+    gap: 5px; /* Space between icon and text */
+    flex-shrink: 0;
+    margin-left: 10px; /* Ensure space from date */
+}
+
+#updaterView .latest-badge svg {
+    width: 14px; /* Icon size */
+    height: 14px;
+    stroke-width: 2.5; /* Make icon stroke slightly thicker */
+}
+
+#updaterView .changelog-version li code {
+    background-color: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    padding: 2px 5px;
     border-radius: 4px;
-    text-transform: uppercase;
-    margin-left: 8px;
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    color: var(--text-primary);
+}
+
+#updaterView .changelog-version li a {
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px dashed var(--accent);
+    transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+#updaterView .changelog-version li a:hover {
+    color: color-mix(in srgb, var(--accent) 80%, white);
+    border-bottom-color: color-mix(in srgb, var(--accent) 80%, white);
 }
 
 /* --- Monitor View --- */

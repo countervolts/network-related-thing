@@ -59,7 +59,7 @@ HISTORY_FOLDER = os.path.join(os.getenv('APPDATA'), "ayosbypasser", "historystor
 if not os.path.exists(HISTORY_FOLDER):
     os.makedirs(HISTORY_FOLDER)
 
-DEBUG_FEEDBACK_ALWAYS_SHOW = False    
+DEBUG_FEEDBACK_ALWAYS_SHOW = False 
 SCAN_HISTORY_FILE = os.path.join(os.getenv('APPDATA'), "ayosbypasser", "scans.json")
 BYPASS_HISTORY_FILE = os.path.join(os.getenv('APPDATA'), "ayosbypasser", "bypasses.json")
 APPDATA_LOCATION = os.path.join(os.getenv('APPDATA'), "ayosbypasser")
@@ -1311,61 +1311,92 @@ def get_changelog():
         content_data = response.json()
         content = base64.b64decode(content_data["content"]).decode("utf-8")
         
-        changelog_data = []
-        current_version = None
-        current_section = None
+        all_changelog_data = []
+        current_version_entry = None
         
+        # Parse all versions first
         for line in content.split('\n'):
             if line.startswith('# Changelog'):
                 continue
             
             # Version headers
             elif line.startswith('## [v'):
-                # Extract version and date
                 version_match = re.match(r'## \[(v\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})', line)
                 if version_match:
                     version, date = version_match.groups()
-                    current_version = {
+                    current_version_entry = {
                         "version": version,
                         "date": date,
                         "sections": [],
-                        "isLatest": len(changelog_data) == 0  # First version found is latest
+                        "isLatest": False # Will set true later for the actual latest
                     }
-                    changelog_data.append(current_version)
-                    current_section = None
+                    all_changelog_data.append(current_version_entry)
+                    # Reset current_section for the new version
+                    current_section = None 
             
-            # Section headers (Added, Changed, Fixed, etc.)
-            elif line.startswith('### ') and current_version is not None:
+            # Section headers
+            elif line.startswith('### ') and current_version_entry is not None:
                 section_title = line[4:].strip()
                 current_section = {
                     "title": section_title,
                     "items": []
                 }
-                current_version["sections"].append(current_section)
+                current_version_entry["sections"].append(current_section)
             
             # Bullet points and items
-            elif line.strip().startswith('- ') and current_section is not None:
-                item_text = line.strip()[2:].strip()
-                # Process Markdown formatting - handle ** for bold text
-                current_section["items"].append(item_text)
+            elif line.strip().startswith('- ') and current_version_entry is not None and current_section is not None:
+                stripped_line = line.lstrip(' ')
+                indent_level = len(line) - len(stripped_line)
+                item_text = stripped_line[2:].strip()
+
+                if indent_level == 0:
+                    current_section["items"].append({"text": item_text, "subItems": []})
+                elif indent_level == 2: # Assuming 2-space indentation for sub-items
+                    if current_section["items"] and isinstance(current_section["items"][-1], dict) and "subItems" in current_section["items"][-1]:
+                        current_section["items"][-1]["subItems"].append(item_text)
+                    else:
+                        # Fallback: if a sub-item appears without a proper parent, treat as a new top-level
+                        current_section["items"].append({"text": item_text, "subItems": []})
+                else:
+                    # For any other unexpected indentation, treat as a top-level item
+                    current_section["items"].append({"text": item_text, "subItems": []})
+            # else: # This block is commented out to ignore non-list items, which is usually desired for changelogs.
+            #     pass 
         
-        # Filter to just show the latest version if requested
+        # Determine the actual latest version and mark it
+        if all_changelog_data:
+            all_changelog_data[0]["isLatest"] = True # Assuming the first entry parsed is the latest from markdown structure
+
+        # Handle filtering based on query parameters
         show_latest_only = request.args.get('latest', 'false').lower() == 'true'
-        if show_latest_only and changelog_data:
-            latest_version = next((v for v in changelog_data if v.get('isLatest')), None)
-            if latest_version:
-                changelog_data = [latest_version]
+        specific_version = request.args.get('version')
+
+        filtered_changelog = []
+        if specific_version:
+            for entry in all_changelog_data:
+                if entry["version"] == specific_version:
+                    filtered_changelog.append(entry)
+                    break # Found the specific version
+        elif show_latest_only and all_changelog_data:
+            filtered_changelog.append(all_changelog_data[0]) # Only the very first (latest)
+        else:
+            filtered_changelog = all_changelog_data # All versions if no specific filter, or if 'latest' is false and no version specified
+
+        # Clean up empty subItems arrays
+        for version_data in filtered_changelog:
+            for section in version_data["sections"]:
+                for item_obj in section["items"]:
+                    if isinstance(item_obj, dict) and "subItems" in item_obj and not item_obj["subItems"]:
+                        del item_obj["subItems"]
         
-        return jsonify(changelog_data)
-    
+        return jsonify(filtered_changelog)
     except requests.exceptions.RequestException as e:
-        if settings.get("debug_mode", "off") in ["basic", "full"]:
-            print(f"\033[91m[ERROR] Failed to fetch changelog from GitHub: {e}\033[0m")
-        return jsonify({"error": f"Failed to fetch changelog from GitHub: {str(e)}"}), 500
+        app.logger.error(f"GitHub API request failed: {e}")
+        return jsonify({"error": "Failed to fetch changelog from GitHub."}), 500
     except Exception as e:
-        if settings.get("debug_mode", "off") in ["basic", "full"]:
-            print(f"\033[91m[ERROR] Failed to process changelog: {e}\033[0m")
-        return jsonify({"error": f"Failed to process changelog: {str(e)}"}), 500
+        app.logger.error(f"Error parsing changelog: {e}")
+        return jsonify({"error": f"Failed to parse changelog: {e}"}), 500
+
 
 @app.route('/updater/releases', methods=['GET'])
 def get_all_releases():
@@ -1960,10 +1991,21 @@ def has_perms():
 def permission_giver():
     try:
         script_path = os.path.abspath(sys.argv[0])
-        ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, f'"{script_path}"', None, None, 1)
-        sys.exit(0)
+
+        command_to_run = f'"{sys.executable}" "{script_path}"'
+        
+        ctypes.windll.shell32.ShellExecuteW(
+            None,                       
+            "runas",                    
+            "cmd.exe",                 
+            f'/K "{command_to_run}"',   
+            None,                       
+            1                           
+        )
+        sys.exit(0) 
     except Exception as e:
-        input(f"Problem with giving permissions: {e}")
+        input(f"problem with permission giving, e: {e}")
+
 
 @app.route('/server/start', methods=['GET'])
 def server_start():
@@ -2048,58 +2090,70 @@ def submit_feedback():
 @app.route('/api/client-loaded', methods=['POST'])
 def client_loaded():
     global _CLIENT_LOADED
-    first = not _CLIENT_LOADED
+    first_load_in_session = not _CLIENT_LOADED
     _CLIENT_LOADED = True
 
     show_feedback_prompt = False
+
+    feedback_state = load_feedback_state() 
     
-    # using the check_internet from src.bypass
     has_internet = False
     try:
         from src.bypass import check_internet as bypass_check_internet
         has_internet = bypass_check_internet()
         if not has_internet:
-            print("\033[94m[DEBUG] Feedback prompt: Suppressing display (no internet connection).\033[0m")
+            app.logger.debug("Feedback prompt: Suppressing display (no internet connection).")
     except Exception as e:
         app.logger.error(f"Error checking internet for feedback: {e}")
-        has_internet = False # Assume no internet if check fails
+        has_internet = False
 
-    # Feedback prompt logic only applies if it's the first time client loads in this session
-    if first and has_internet: # Added 'and has_internet' here
-        feedback_state = load_feedback_state()
+    if settings.get("debug_feedback_never_show"):
+        show_feedback_prompt = False
+        app.logger.debug("Feedback prompt: Suppressing display (debug_feedback_never_show is True).")
+        if feedback_state.get('last_shown_timestamp') != 0 or feedback_state.get('restart_count_since_last_shown') != 0:
+            feedback_state['last_shown_timestamp'] = 0
+            feedback_state['restart_count_since_last_shown'] = 0
+            save_feedback_state(feedback_state)
         
-        # Debug flags override other logic
-        if DEBUG_FEEDBACK_ALWAYS_SHOW: # Using the global DEBUG_FEEDBACK_ALWAYS_SHOW flag
+        return jsonify({
+            "ack": True,
+            "already_loaded": not first_load_in_session,
+            "server_start_time": START_TIME,
+            "show_feedback_prompt": show_feedback_prompt
+        })
+
+    if DEBUG_FEEDBACK_ALWAYS_SHOW:
+        show_feedback_prompt = True
+        app.logger.debug("Feedback prompt: Forcing display (DEBUG_FEEDBACK_ALWAYS_SHOW is True).")
+    else:
+        feedback_data_file_missing = not os.path.exists(FEEDBACK_DATA_FILE)
+        feedback_state_file_missing = not os.path.exists(FEEDBACK_STATE_FILE)
+
+        if feedback_data_file_missing or feedback_state_file_missing:
             show_feedback_prompt = True
-            print("\033[94m[DEBUG] Feedback prompt: Forcing display (DEBUG_FEEDBACK_ALWAYS_SHOW is True).\033[0m")
-        elif settings.get("debug_feedback_never_show"):
-            show_feedback_prompt = False
-            print("\033[94m[DEBUG] Feedback prompt: Suppressing display (debug_feedback_never_show is True).\033[0m")
-        else:
-            # Increment restart count
+            app.logger.debug(f"Feedback prompt: Triggered because feedback files are missing (data: {feedback_data_file_missing}, state: {feedback_state_file_missing}).")
+        elif first_load_in_session and has_internet:
             feedback_state['restart_count_since_last_shown'] = feedback_state.get('restart_count_since_last_shown', 0) + 1
             
-            # Check cooldown (1-3 restarts) and 1/4 chance
             if 1 <= feedback_state['restart_count_since_last_shown'] <= 3:
-                if random.randint(1, 4) == 1: # 1 in 4 chance
+                if random.randint(1, 4) == 1:
                     show_feedback_prompt = True
-                    print("\033[94m[DEBUG] Feedback prompt: Triggered on 1/4 chance (restart count: %d).\033[0m" % feedback_state['restart_count_since_last_shown'])
+                    app.logger.debug("Feedback prompt: Triggered on 1/4 chance (restart count: %d)." % feedback_state['restart_count_since_last_shown'])
             elif feedback_state['restart_count_since_last_shown'] > 3:
-                # Reset count after cooldown period if not shown, to re-enable chance
                 feedback_state['restart_count_since_last_shown'] = 0 
-                print("\033[94m[DEBUG] Feedback prompt: Reset restart count after cooldown.\033[0m")
+                app.logger.debug("Feedback prompt: Reset restart count after cooldown.")
 
-        if show_feedback_prompt:
-            feedback_state['last_shown_timestamp'] = time.time()
-            feedback_state['restart_count_since_last_shown'] = 0 # Reset count after showing
-        
-        save_feedback_state(feedback_state)
+    if show_feedback_prompt:
+        feedback_state['last_shown_timestamp'] = time.time()
+        feedback_state['restart_count_since_last_shown'] = 0 
+    
+    save_feedback_state(feedback_state)
 
     return jsonify({
         "ack": True,
-        "already_loaded": not first,
+        "already_loaded": not first_load_in_session,
         "server_start_time": START_TIME,
-        "show_feedback_prompt": show_feedback_prompt # New: tell client to show feedback
+        "show_feedback_prompt": show_feedback_prompt 
     })
 
 def graceful_shutdown(signal_received, frame):

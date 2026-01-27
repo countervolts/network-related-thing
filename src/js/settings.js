@@ -21,16 +21,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const openWinHotspotSettingsBtn = document.getElementById('openWinHotspotSettingsBtn');
     const uiDebugModeToggle = document.getElementById('uiDebugModeToggle');
     const networkDebugModeToggle = document.getElementById('networkDebugModeToggle');
-    
-    // NEW: Separate scan method controls
-    const allowBypassIgnoredToggle = document.getElementById('allowBypassIgnoredToggle');
-    const separateScanMethodsToggle = document.getElementById('separateScanMethodsToggle');
-    const unifiedScanMethodItem = document.getElementById('unifiedScanMethodItem');
-    const basicScanMethodItem = document.getElementById('basicScanMethodItem');
-    const fullScanMethodItem = document.getElementById('fullScanMethodItem');
-    const basicScanMethodDropdown = document.getElementById('basicScanMethodDropdown');
-    const fullScanMethodDropdown = document.getElementById('fullScanMethodDropdown');
-    
+    // NEW: Never Show Feedback Toggle
+    const debugFeedbackNeverShowToggle = document.getElementById('debugFeedbackNeverShowToggle');
+
     let networkStatsInterval = null;
     let originalFetch = null;
 
@@ -50,7 +43,8 @@ document.addEventListener('DOMContentLoaded', () => {
         !pbccToggle || !acceleratedBypassingToggle || !serverBackendDropdown || !scanningMethodDropdown || 
         !parallelScansToggle || !overrideMultiplierInput || !betaFeaturesToggle || !openWinHotspotSettingsBtn || 
         !uiDebugModeToggle || !networkDebugModeToggle || !allowBypassIgnoredToggle || 
-        !separateScanMethodsToggle || !basicScanMethodDropdown || !fullScanMethodDropdown) {
+        !separateScanMethodsToggle || !basicScanMethodDropdown || !fullScanMethodDropdown ||
+        !debugFeedbackNeverShowToggle /* NEW: Check for new toggle */) {
         console.error('One or more settings elements are missing in the DOM.');
         return;
     }
@@ -147,6 +141,7 @@ document.addEventListener('DOMContentLoaded', () => {
             serverBackendDropdown.value = settings.server_backend || 'waitress';
             uiDebugModeToggle.checked = settings.ui_debug_mode || false;
             networkDebugModeToggle.checked = settings.network_debug_mode || false;
+            debugFeedbackNeverShowToggle.checked = settings.debug_feedback_never_show || false; // NEW: Load initial state
 
             // Networking Settings
             bypassModeDropdown.value = settings.bypass_mode || 'registry';
@@ -204,6 +199,7 @@ document.addEventListener('DOMContentLoaded', () => {
             server_backend: serverBackendDropdown.value,
             ui_debug_mode: uiDebugModeToggle.checked,
             network_debug_mode: networkDebugModeToggle.checked,
+            debug_feedback_never_show: debugFeedbackNeverShowToggle.checked, // NEW: Add to updated settings
 
             // Networking
             bypass_mode: bypassModeDropdown.value,
@@ -586,6 +582,17 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
         `);
 
+        // NEW: Tooltip for Never Show Feedback Prompt
+        createInfoTooltip('debugFeedbackNeverShowInfo', `
+            <h3>Never Show Feedback Prompt</h3>
+            <div class="tooltip-item">
+                <p>Completely disables the occasional feedback prompt that appears on startup.</p>
+            </div>
+            <div class="tooltip-warning">
+                If you find the feedback prompt intrusive or wish to stop seeing it entirely, enable this setting.
+            </div>
+        `);
+
         // Tooltip for Bypass Mode
         createInfoTooltip('bypassModeInfo', `
             <h3>Bypass Mode Options</h3>
@@ -739,7 +746,8 @@ document.addEventListener('DOMContentLoaded', () => {
         serverBackendDropdown, scanningMethodDropdown, parallelScansToggle,
         betaFeaturesToggle, overrideMultiplierInput, uiDebugModeToggle, networkDebugModeToggle,
         allowBypassIgnoredToggle, separateScanMethodsToggle,  // NEW
-        basicScanMethodDropdown, fullScanMethodDropdown  // NEW
+        basicScanMethodDropdown, fullScanMethodDropdown,
+        debugFeedbackNeverShowToggle // NEW: Add to all settings controls
     ];
 
     allSettingsControls.forEach(control => {
@@ -812,6 +820,17 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
             <div class="tooltip-warning">
                 The panel shows all outgoing 'fetch' requests, their HTTP status, and response time, along with server-side statistics.
+            </div>
+        `);
+
+        // NEW: Tooltip for Never Show Feedback Prompt
+        createInfoTooltip('debugFeedbackNeverShowInfo', `
+            <h3>Never Show Feedback Prompt</h3>
+            <div class="tooltip-item">
+                <p>Completely disables the occasional feedback prompt that appears on startup.</p>
+            </div>
+            <div class="tooltip-warning">
+                If you find the feedback prompt intrusive or wish to stop seeing it entirely, enable this setting.
             </div>
         `);
 

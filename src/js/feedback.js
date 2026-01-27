@@ -113,7 +113,11 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         starRatingContainer.addEventListener('mouseout', () => {
-            updateStarDisplay(currentRating); // Revert to current selected state
+            // Clear any inline opacity styles set by mouseover
+            stars.forEach(star => {
+                star.style.opacity = ''; // Remove inline style, allowing CSS rules to apply
+            });
+            updateStarDisplay(currentRating); // Revert to current selected state based on class
         });
     }
 

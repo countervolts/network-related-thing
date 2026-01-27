@@ -17,7 +17,11 @@ document.addEventListener('DOMContentLoaded', () => {
     let latestVersion = '';
     let latestReleaseUrl = '';
     let downloadUrl = '';
-    let allReleases = [];
+    let allReleases = []; // Stores all releases for the downgrade dropdown
+    let allChangelogVersions = []; // Stores all changelog versions for the changelog selector
+
+    // New element for changelog version selection
+    const changelogVersionSelect = document.getElementById('changelogVersionSelect');
 
     async function loadCurrentVersion() {
         try {
@@ -83,8 +87,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     downloadUpdateBtn.disabled = true;
                 }
                 
-                // Load and parse the changelog
-                loadChangelog();
+                // Load only the latest changelog by default after update check
+                loadChangelog('latest');
                 
                 return true;
             } else {
@@ -98,61 +102,150 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
     
-    function loadChangelog(showLatestOnly = true) {
+    // Refactored loadChangelog to accept a version or 'latest'
+    async function loadChangelog(versionToLoad = 'latest') {
         const changelogContainer = document.getElementById('changelogContainer');
         changelogContainer.innerHTML = '<div class="loading">Loading changelog...</div>';
         
-        fetch(`/updater/changelog?latest=${showLatestOnly}`)
-            .then(response => {
-                if (!response.ok) {
-                    throw new Error('Failed to load changelog');
-                }
-                return response.json();
-            })
-            .then(data => {
-                if (!data || data.length === 0) {
-                    changelogContainer.innerHTML = '<p>No changelog information available.</p>';
-                    return;
+        let fetchUrl = `/updater/changelog`;
+        if (versionToLoad === 'latest') {
+            fetchUrl += `?latest=true`;
+        } else if (versionToLoad && versionToLoad !== 'all') { // 'all' means no specific filter
+            fetchUrl += `?version=${versionToLoad}`;
+        }
+        // If versionToLoad is 'all' or undefined, fetch all versions (no query params needed for /updater/changelog)
+
+        try {
+            const response = await fetch(fetchUrl);
+            if (!response.ok) {
+                throw new Error('Failed to load changelog');
+            }
+            const data = await response.json();
+            // Store all changelog versions for the selector, if we fetched all
+            if (versionToLoad === 'all' || !versionToLoad) { // if fetching all or initial call without specific version
+                allChangelogVersions = data;
+            }
+
+            if (!data || data.length === 0) {
+                changelogContainer.innerHTML = '<p>No changelog information available.</p>';
+                populateChangelogVersionSelector(allChangelogVersions, versionToLoad); // Still try to populate selector
+                return;
+            }
+            
+            let html = '';
+            
+            // Process each version
+            data.forEach(version => {
+                let versionClass = version.isLatest ? 'changelog-version latest' : 'changelog-version';
+                html += `<div class="${versionClass}">
+                            <h3>${version.version} <span class="changelog-date">Released: ${version.date}</span></h3>`; // Changed date format
+                
+                if (version.isLatest) {
+                    html += `<div class="latest-badge"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-zap"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg> LATEST</div>`; // Added icon to badge
                 }
                 
-                let html = '';
-                
-                // Process each version
-                data.forEach(version => {
-                    let versionClass = version.isLatest ? 'changelog-version latest' : 'changelog-version';
-                    html += `<div class="${versionClass}">
-                                <h3>${version.version} <span class="changelog-date">${version.date}</span></h3>`;
+                // Process each section
+                version.sections.forEach(section => {
+                    html += `<h4>${section.title}</h4>
+                             <ul>`;
                     
-                    if (version.isLatest) {
-                        html += `<div class="latest-badge">LATEST</div>`;
-                    }
-                    
-                    // Process each section
-                    version.sections.forEach(section => {
-                        html += `<h4>${section.title}</h4>
-                                 <ul>`;
+                    // Process each item, which is now an object { text: "...", subItems: [...] }
+                    section.items.forEach(itemObj => {
+                        let primaryItemText = itemObj.text;
                         
-                        // Process each item, handling bold formatting
-                        section.items.forEach(item => {
-                            // Handle markdown bold format (**text**)
-                            const formattedItem = item.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-                            html += `<li>${formattedItem}</li>`;
-                        });
+                        // Apply markdown formatting to the primary item text
+                        let formattedPrimaryItem = primaryItemText.replace(/`(.*?)`/g, '<code>$1</code>');
+                        formattedPrimaryItem = formattedPrimaryItem.replace(/\[(.*?)\]\((.*?)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+                        formattedPrimaryItem = formattedPrimaryItem.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+
+                        html += `<li>${formattedPrimaryItem}`;
+
+                        // Check for and render sub-items
+                        if (itemObj.subItems && itemObj.subItems.length > 0) {
+                            html += `<ul class="changelog-sub-items">`;
+                            itemObj.subItems.forEach(subItemText => {
+                                // Apply markdown formatting to sub-item text as well
+                                let formattedSubItem = subItemText.replace(/`(.*?)`/g, '<code>$1</code>');
+                                formattedSubItem = formattedSubItem.replace(/\[(.*?)\]\((.*?)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+                                formattedSubItem = formattedSubItem.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+                                html += `<li>${formattedSubItem}</li>`;
+                            });
+                            html += `</ul>`;
+                        }
                         
-                        html += `</ul>`;
+                        html += `</li>`;
                     });
                     
-                    html += `</div>`;
+                    html += `</ul>`;
                 });
                 
-                changelogContainer.innerHTML = html;
-                
-            })
-            .catch(error => {
-                console.error('Error loading changelog:', error);
-                changelogContainer.innerHTML = '<p class="error">Error loading changelog information.</p>';
+                html += `</div>`;
             });
+            
+            changelogContainer.innerHTML = html;
+            populateChangelogVersionSelector(allChangelogVersions, versionToLoad); // Populate selector after loading
+            
+        } catch (error) {
+            console.error('Error loading changelog:', error);
+            changelogContainer.innerHTML = '<p class="error">Error loading changelog information.</p>';
+            populateChangelogVersionSelector([], versionToLoad); // Try to populate selector even on error
+        }
     }
+
+    // Function to populate the changelog version selector
+    async function populateChangelogVersionSelector(changelogData, selectedVersion = 'latest') {
+        changelogVersionSelect.innerHTML = ''; // Clear existing options
+
+        // Fetch all changelog versions if not already available
+        if (!changelogData || changelogData.length === 0) {
+            try {
+                const response = await fetch('/updater/changelog'); // Fetch all changelog versions
+                if (!response.ok) throw new Error('Failed to fetch all changelog versions');
+                changelogData = await response.json();
+                allChangelogVersions = changelogData; // Update the global cache
+            } catch (error) {
+                console.error('Error fetching all changelog versions for selector:', error);
+                changelogVersionSelect.innerHTML = '<option value="latest">Error loading versions</option>';
+                changelogVersionSelect.disabled = true;
+                return;
+            }
+        }
+        
+        // Add "Latest Version" option
+        const latestOption = document.createElement('option');
+        latestOption.value = 'latest';
+        latestOption.textContent = 'Latest Version';
+        changelogVersionSelect.appendChild(latestOption);
+
+        // Add other versions to the dropdown
+        changelogData.forEach(version => {
+            // Only add if it's not the exact same as the "Latest Version" we already added
+            if (changelogData[0] && version.version !== changelogData[0].version) {
+                const option = document.createElement('option');
+                option.value = version.version;
+                option.textContent = version.version;
+                changelogVersionSelect.appendChild(option);
+            }
+        });
+
+        // Set the selected value in the dropdown
+        if (selectedVersion === 'latest' && changelogData.length > 0) {
+            changelogVersionSelect.value = 'latest';
+        } else if (selectedVersion) {
+            // Find the option with the matching value and select it
+            const optionExists = Array.from(changelogVersionSelect.options).some(option => option.value === selectedVersion);
+            if (optionExists) {
+                changelogVersionSelect.value = selectedVersion;
+            } else {
+                changelogVersionSelect.value = 'latest'; // Fallback if specific version not found
+            }
+        } else {
+            changelogVersionSelect.value = 'latest'; // Default fallback
+        }
+        
+        changelogVersionSelect.disabled = false;
+    }
+
 
     async function loadAllReleases() {
         try {
@@ -178,20 +271,22 @@ document.addEventListener('DOMContentLoaded', () => {
                         label += ' (Latest)';
                     }
                     if (release.version === currentVersion) {
-                        // Avoid duplicating the label if current is also latest
-                        if (currentVersion !== latestVersion) {
+                        if (currentVersion !== latestVersion) { // Avoid duplicating "Current" if it's also latest
                             label += ' (Current)';
                         }
                     }
                     
-                    // Disable both current and latest versions in the dropdown
-                    if (release.version === currentVersion || release.version === latestVersion) {
+                    // Disable options that are the current version or newer than the current version.
+                    // `compareVersions(a, b)` returns true if `a` is newer than `b`.
+                    const isNewerThanCurrent = compareVersions(release.version, currentVersion);
+                    if (release.version === currentVersion || isNewerThanCurrent) {
                         option.disabled = true;
                     }
 
                     option.textContent = label + releaseDate;
                     versionSelect.appendChild(option);
                 });
+                
                 versionSelect.disabled = false;
                 downgradeBtn.disabled = false;
             } else {
@@ -323,8 +418,7 @@ document.addEventListener('DOMContentLoaded', () => {
     
     // Event listeners
     checkUpdateBtn.addEventListener('click', () => {
-        checkForUpdates();
-        loadChangelog(); // Load changelog when checking for updates
+        checkForUpdates(); // This will internally call loadChangelog('latest')
     });
     downloadUpdateBtn.addEventListener('click', () => downloadVersion(downloadUrl, latestVersion));
     downgradeBtn.addEventListener('click', () => {
@@ -332,19 +426,32 @@ document.addEventListener('DOMContentLoaded', () => {
         const selectedVersion = versionSelect.options[versionSelect.selectedIndex].text.split(' ')[0];
         downloadVersion(selectedUrl, selectedVersion);
     });
+
+    // Event listener for the new changelog version selector
+    changelogVersionSelect.addEventListener('change', (event) => {
+        loadChangelog(event.target.value);
+    });
+
+    // Allow clicking the latest version number to select "Latest Version" in the changelog dropdown
+    latestVersionElement.addEventListener('click', () => {
+        if (changelogVersionSelect) {
+            changelogVersionSelect.value = 'latest';
+            loadChangelog('latest'); // Ensure the changelog updates if it was showing an older version
+        }
+    });
     
     // Check for updates when the page loads
     document.addEventListener('DOMContentLoaded', () => {
         if (window.location.hash === '#updater') {
-            setTimeout(checkForUpdates, 500);
-            loadAllReleases();
+            setTimeout(checkForUpdates, 500); // This will call loadChangelog('latest')
+            loadAllReleases(); // For the downgrade dropdown
         }
     });
     
     // Check when switching to the updater tab
     document.getElementById('updaterTab').addEventListener('click', () => {
         loadCurrentVersion();
-        setTimeout(checkForUpdates, 500);
-        loadAllReleases();
+        setTimeout(checkForUpdates, 500); // This will call loadChangelog('latest')
+        loadAllReleases(); // For the downgrade dropdown
     });
 });
