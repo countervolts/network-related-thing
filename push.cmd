@@ -80,6 +80,12 @@ if "%CHOICE%"=="1" (
     set "REMOTE_TARGET=%GITHUB_REMOTE%"
     echo [INFO] Selected GitHub. Staging files, respecting .gitignore.
     echo.
+    echo [ACTION] Cleaning Git index of previously tracked but now ignored files...
+    :: Untrack files that are in the index but should be ignored by .gitignore
+    for /f "delims=" %%G in ('git ls-files --ignored --exclude-standard') do (
+        echo [+] Untracking ignored file: "%%G"
+        git rm --cached "%%G"
+    )
     echo [ACTION] Staging changes for GitHub...
     git add .
 ) else if "%CHOICE%"=="3" (

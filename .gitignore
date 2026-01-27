@@ -24,4 +24,4 @@ server.exe
 push.cmd
 
 # ci/actions
-/.gitea/workflows/
+/.gitea
