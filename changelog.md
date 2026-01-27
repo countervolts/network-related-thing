@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file (only user-related things).
 
-## [v1.7] - 2026-01-25 
+## [v1.7] - 2026-01-27 
 ### Added
 - Tutorial
   - added a tutorial for first time users (which will be all of you) 
