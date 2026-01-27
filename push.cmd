@@ -1,8 +1,6 @@
 @echo off
 setlocal enabledelayedexpansion
 
-:: filepath: push.cmd
-
 :: --- Configuration ---
 set "GITEA_REMOTE=gitea"
 set "GITHUB_REMOTE=github"
@@ -97,6 +95,15 @@ echo.
 echo ===================================================
 echo [ACTION] Committing changes with message: "%COMMIT_MSG%"
 echo ===================================================
+
+:: Check if there are any staged changes before committing
+git diff --cached --quiet
+if %errorlevel% equ 0 (
+    echo [INFO] No changes to commit. Working tree is clean.
+    echo [INFO] Aborting push.
+    goto :eof
+)
+
 git commit -m "%COMMIT_MSG%"
 if %errorlevel% neq 0 (
     echo [ERROR] Git commit failed. Aborting push.
