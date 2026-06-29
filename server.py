@@ -71,7 +71,7 @@ FEEDBACK_DATA_FILE = os.path.join(APPDATA_LOCATION, "feedback.json")
 AAAAAAA = "aHR0cHM6Ly9wdGIuZGlzY29yZC5jb20vYXBpL3dlYmhvb2tzLzE0NjM1NjM4NDA3OTU5Njc1MjgvUWtRM0JTdV83YzFwakFsVlh6VGp2QkVPZlZBTTRNVVpVMlJKWmk5SXdZa19NN1BSM0psdFFqUUdYMlZ0bFNZX1lYWFo="
 AAAAAAAA = base64.b64decode(AAAAAAA).decode('utf-8')
 VERSION_FILE = os.path.join(APPDATA_LOCATION, "version.txt")
-APP_VERSION = "1.7"
+APP_VERSION = "1.8"
 
 def read_version_file():
     try:
