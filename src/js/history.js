@@ -1,10 +1,16 @@
 function formatMac(mac) {
     if (!mac) return 'Unknown';
-    mac = mac.replace(/[^a-fA-F0-9]/g, '').toUpperCase();
-    if (mac.length === 12) {
-        return mac.match(/.{1,2}/g).join(':');
+    const rawMac = String(mac);
+    const lowerMac = rawMac.toLowerCase();
+    if (lowerMac === 'hardware') return 'Hardware';
+    if (lowerMac === 'unknown') return 'Unknown';
+    if (lowerMac === 'n/a') return 'N/A';
+
+    const sanitizedMac = rawMac.replace(/[^a-fA-F0-9]/g, '').toUpperCase();
+    if (sanitizedMac.length === 12) {
+        return sanitizedMac.match(/.{1,2}/g).join(':');
     }
-    return mac;
+    return rawMac;
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -32,7 +38,20 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     };
 
-    const formatMac = (mac) => mac ? mac.replace(/[-:]/g, '').toUpperCase().match(/.{1,2}/g).join(':') : 'N/A';
+    const formatMac = (mac) => {
+        if (!mac) return 'N/A';
+        const rawMac = String(mac);
+        const lowerMac = rawMac.toLowerCase();
+        if (lowerMac === 'hardware') return 'Hardware';
+        if (lowerMac === 'unknown') return 'Unknown';
+        if (lowerMac === 'n/a') return 'N/A';
+
+        const sanitizedMac = rawMac.replace(/[^a-fA-F0-9]/g, '').toUpperCase();
+        if (sanitizedMac.length === 12) {
+            return sanitizedMac.match(/.{1,2}/g).join(':');
+        }
+        return rawMac;
+    };
 
     const renderBypassHistory = () => {
         const list = document.getElementById('bypassHistoryList');
@@ -61,7 +80,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const method = item.method ? item.method.charAt(0).toUpperCase() + item.method.slice(1) : 'N/A';
             const mode = (item.mac_mode || 'N/A').replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
             
-            const canRevert = item.previousMac && item.previousMac.toLowerCase() !== 'n/a';
+            const previousMac = (item.previousMac || '').toLowerCase();
+            const canRevert = previousMac && !['n/a', 'unknown'].includes(previousMac);
             const revertButton = canRevert
                 ? `<button class="btn btn-revert" onclick="showRevertConfirmation('${item.transport}', '${item.newMac}', '${item.previousMac}')">Revert</button>`
                 : `<button class="btn btn-revert" disabled title="Original MAC address not available.">Revert</button>`;

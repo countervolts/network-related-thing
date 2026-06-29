@@ -1160,6 +1160,8 @@ def bypass_change_mac():
                 pass
     except Exception as e:
         app.logger.error(f"Error getting current MAC: {str(e)}")
+
+    previous_mac = normalize_mac_address(current_mac) if current_mac else "hardware"
     
     # Change the MAC address
     new_mac = init_bypass(sub_name, mac_mode=mode, use_hardware_rng=use_hardware_rng, restart_adapters=accelerated_bypassing, manual_mac=manual_mac)
@@ -1167,7 +1169,7 @@ def bypass_change_mac():
         note = "MAC address changed successfully"
         # Log the change to history with mac_mode
         log_bypass_history(
-            normalize_mac_address(current_mac or "Unknown"),
+            previous_mac,
             normalize_mac_address(new_mac),
             "registry",
             transport,
@@ -1177,7 +1179,7 @@ def bypass_change_mac():
             "success": True,
             "message": "MAC Address Changed",
             "adapter": get_adapter_name(sub_name),
-            "previous_mac": normalize_mac_address(current_mac or "Unknown"),
+            "previous_mac": previous_mac,
             "new_mac": normalize_mac_address(new_mac),
             "note": note
         })
